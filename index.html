@@ -682,6 +682,23 @@
           <button class="btn" id="btnExportCsv">匯出 CSV</button>
           <button class="btn" id="btnExportJson">匯出 JSON</button>
         </div>
+        <div style="border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:8px;">
+          <div style="font-weight:800;">🔊 音效與震動回饋（12 種情境）</div>
+          <div class="row-2">
+            <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
+              <input type="checkbox" id="fbSoundCheck" checked style="width:auto;" /> 啟用 Web Audio 音效
+            </label>
+            <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
+              <input type="checkbox" id="fbVibrateCheck" checked style="width:auto;" /> 啟用震動（Android 為主）
+            </label>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="hint" style="white-space:nowrap;">音量</span>
+            <input type="range" id="fbVolumeRange" min="0.05" max="1" step="0.05" value="0.45" style="flex:1; padding:0;" />
+            <span class="badge" id="fbVolumeLabel">45%</span>
+            <button class="btn sm" type="button" id="btnTestFeedback">試聽</button>
+          </div>
+        </div>
       </div>
 
       <div class="card" style="display:flex; flex-direction:column; gap:8px;">
@@ -1321,6 +1338,7 @@ function dailyCalendarSummary() {
     ledger: "shared", ledgerNames: { ...DEFAULT_LEDGER_NAMES }, customCategories: cloneDefaultCategories(),
     txs: [], pendingQueue: [], lastSync: "",
     syncConfig: { gasUrl: "", sharedKey: "" }, calConfig: { calendarId: "" },
+    feedbackConfig: { sound: true, vibrate: true, volume: 0.45 },
     todos: [], calEvents: [], aliases: { ...DEFAULT_ALIASES },
     pet: {
       variant: "calico", coins: 40, streak: 0, lastRecordDate: "", makeupArmed: false,
@@ -1373,6 +1391,7 @@ function dailyCalendarSummary() {
         aliases: { ...DEFAULT_ALIASES, ...(raw.aliases || {}) },
         syncConfig: { ...b.syncConfig, ...(raw.syncConfig || {}) },
         calConfig: { ...b.calConfig, ...(raw.calConfig || {}) },
+        feedbackConfig: { ...b.feedbackConfig, ...(raw.feedbackConfig || {}) },
         pet: {
           ...b.pet, ...(raw.pet || {}),
           variant: PET_SPECIES[raw.pet?.variant] ? raw.pet.variant : "calico",
@@ -1415,6 +1434,57 @@ function dailyCalendarSummary() {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+  let audioCtx_ = null;
+  const fbCooldown_ = {};
+  const FB_PROFILES = {
+    key_tap:      { notes: [[520, 0.035, "triangle", 0.25]], vib: 8, cooldown: 30 },
+    save_exp:     { notes: [[523.25, 0.07, "triangle", 0.85], [392.0, 0.09, "sine", 0.75]], vib: 18, cooldown: 80 },
+    save_inc:     { notes: [[392.0, 0.06, "triangle", 0.8], [523.25, 0.06, "triangle", 0.9], [659.25, 0.11, "sine", 0.95]], vib: [15, 35, 20], cooldown: 80 },
+    saved_win:    { notes: [[659.25, 0.06, "sine", 0.85], [783.99, 0.06, "sine", 0.9], [987.77, 0.12, "triangle", 0.95]], vib: [12, 25, 12, 25, 18], cooldown: 80 },
+    undo_tx:      { notes: [[440.0, 0.06, "triangle", 0.7], [329.63, 0.09, "sine", 0.65]], vib: 22, cooldown: 80 },
+    pet_pat:      { notes: [[240, 0.08, "sine", 0.55], [275, 0.09, "sine", 0.45]], vib: 12, cooldown: 180 },
+    pet_feed:     { notes: [[349.23, 0.07, "sine", 0.8], [440.0, 0.10, "triangle", 0.85]], vib: [14, 30, 14], cooldown: 100 },
+    level_up:     { notes: [[523.25, 0.07, "triangle", 0.9], [659.25, 0.07, "triangle", 0.95], [783.99, 0.07, "triangle", 1.0], [1046.5, 0.18, "sine", 1.0]], vib: [25, 40, 25, 40, 45], cooldown: 150 },
+    reward_claim: { notes: [[987.77, 0.06, "sine", 0.9], [1318.5, 0.14, "sine", 1.0]], vib: [18, 30, 30], cooldown: 100 },
+    sync_ok:      { notes: [[587.33, 0.06, "sine", 0.8], [880.0, 0.10, "triangle", 0.85]], vib: 15, cooldown: 120 },
+    sync_warn:    { notes: [[190, 0.14, "sawtooth", 0.45]], vib: [30, 40, 30], cooldown: 140 },
+    danger_del:   { notes: [[160, 0.09, "sawtooth", 0.65], [160, 0.10, "sawtooth", 0.65]], vib: [40, 50, 40], cooldown: 140 }
+  };
+  function playFeedback_(kind) {
+    const cfg = state.feedbackConfig || { sound: true, vibrate: true, volume: 0.45 };
+    const prof = FB_PROFILES[kind] || FB_PROFILES.key_tap;
+    const nowMs = Date.now();
+    if (prof.cooldown && nowMs - (fbCooldown_[kind] || 0) < prof.cooldown) return;
+    fbCooldown_[kind] = nowMs;
+
+    if (cfg.vibrate && typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      try { navigator.vibrate(prof.vib); } catch {}
+    }
+    if (!cfg.sound) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx_) audioCtx_ = new Ctx();
+      if (audioCtx_.state === "suspended") audioCtx_.resume().catch(() => {});
+      const baseVol = Math.max(0.01, Math.min(1, Number(cfg.volume ?? 0.45)));
+      let offset = 0;
+      (prof.notes || []).forEach(([freq, dur, wave, gainScale]) => {
+        const osc = audioCtx_.createOscillator();
+        const gain = audioCtx_.createGain();
+        osc.type = wave || "sine";
+        osc.frequency.setValueAtTime(freq, audioCtx_.currentTime + offset);
+        const peak = Math.min(0.35, baseVol * (gainScale || 0.7) * 0.28);
+        gain.gain.setValueAtTime(0.0001, audioCtx_.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(peak, audioCtx_.currentTime + offset + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx_.currentTime + offset + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx_.destination);
+        osc.start(audioCtx_.currentTime + offset);
+        osc.stop(audioCtx_.currentTime + offset + dur + 0.02);
+        offset += dur * 0.85;
+      });
+    } catch {}
   }
   function toast(msg) {
     const el = document.getElementById("toast");
@@ -2367,8 +2437,8 @@ function dailyCalendarSummary() {
         }
       }
       state.lastSync = new Date().toISOString(); saveState();
-      if (showToast) toast("同步完成");
-    } catch { saveState(); if (showToast) toast("同步尚未確認，已保留佇列"); }
+      if (showToast) { playFeedback_(state.pendingQueue.length ? "sync_warn" : "sync_ok"); toast(state.pendingQueue.length ? "已送出，尚有待確認筆數" : "同步完成"); }
+    } catch { saveState(); if (showToast) { playFeedback_("sync_warn"); toast("同步尚未確認，已保留佇列"); } }
     finally { syncInFlight = false; }
   }
   async function pullRemoteTxs() {
@@ -2769,9 +2839,10 @@ function dailyCalendarSummary() {
     else if (k === "+100") draft.amount = Math.min(99999999, draft.amount + 100);
     else if (k === "undo") {
       const i = state.txs.findIndex(t => !t.deleted && t.ledger_id === state.ledger);
-      if (i >= 0) { state.txs[i].deleted = true; state.txs[i].updated_at = new Date().toISOString(); enqueuePendingTx_(state.txs[i]); saveState(); renderStatsView(); toast("已撤銷上一筆"); }
+      if (i >= 0) { state.txs[i].deleted = true; state.txs[i].updated_at = new Date().toISOString(); enqueuePendingTx_(state.txs[i]); saveState(); renderStatsView(); playFeedback_("undo_tx"); toast("已撤銷上一筆"); }
       return;
     } else draft.amount = Math.min(99999999, draft.amount * 10 + Number(k));
+    playFeedback_("key_tap");
     renderDraft();
   };
 
@@ -2791,6 +2862,7 @@ function dailyCalendarSummary() {
   };
   document.getElementById("btnToggleSavedMode").onclick = () => {
     savedMode = !savedMode; document.getElementById("btnToggleSavedMode").classList.toggle("save-mode", savedMode);
+    playFeedback_(savedMode ? "saved_win" : "key_tap");
     toast(savedMode ? "已切換「省下來也算」" : "已切回一般記帳");
   };
 
@@ -2801,7 +2873,7 @@ function dailyCalendarSummary() {
       const prof = getCurCat(); prof.xp += 15; syncCatStages(prof); state.pet.coins += 10;
       draft.amount = 0; savedMode = false; document.getElementById("btnToggleSavedMode").classList.remove("save-mode");
       state.encourage.lastTaskReply = "省下一筆就是賺到！+10 幣 / +15 EXP";
-      saveState(); renderDraft(); renderPet(); checkMilestones(); toast("省下金額已記錄（+10 幣 / +15 EXP）"); return;
+      saveState(); renderDraft(); renderPet(); checkMilestones(); playFeedback_("saved_win"); toast("省下金額已記錄（+10 幣 / +15 EXP）"); return;
     }
     const txDate = document.getElementById("txDateInput").value || todayStr();
     const tx = {
@@ -2844,6 +2916,7 @@ function dailyCalendarSummary() {
     state.encourage.lastTaskReply = `已入帳 ${tx.type === "expense" ? "-" : "+"}$${tx.amount}，目前連續 ${state.pet.streak} 天！`;
     draft.amount = 0; draft.note = ""; document.getElementById("noteInput").value = "";
     saveState(); renderDraft(); renderPet(); renderStatsView(); checkMilestones();
+    playFeedback_(tx.type === "income" ? "save_inc" : "save_exp");
     toast(`已記 ${tx.type === "expense" ? "-" : "+"}$${tx.amount}（+10 幣）`);
     if (state.syncConfig.gasUrl && navigator.onLine) syncToCloud(false);
   };
@@ -2870,6 +2943,7 @@ function dailyCalendarSummary() {
     const replyLine = linePool[Math.floor(Math.random() * linePool.length)];
     state.encourage.lastTaskReply = `${replyLine}（累計摸摸 ${state.encourage.petStats.petCount} 次）${extra}`;
     checkMilestones(); saveState(); renderPet();
+    playFeedback_(extra ? "reward_claim" : "pet_pat");
     toast(`${(getCurCat().customName || PET_SPECIES[state.pet.variant].name)}：${replyLine}${extra}`);
   };
   document.getElementById("btnFeedPet").onclick = () => {
@@ -2880,7 +2954,7 @@ function dailyCalendarSummary() {
     const newStage = syncCatStages(prof);
     if (newStage > prevStage) prof.displayStage = newStage;
     state.encourage.lastTaskReply = "謝謝罐罐！精力滿滿 +35 EXP！";
-    saveState(); renderPet(); toast("餵罐罐成功！+35 EXP");
+    saveState(); renderPet(); playFeedback_(newStage > prevStage ? "level_up" : "pet_feed"); toast("餵罐罐成功！+35 EXP");
   };
   document.getElementById("btnUseMakeup").onclick = () => {
     const today = todayStr();
@@ -2897,7 +2971,7 @@ function dailyCalendarSummary() {
     state.pet.streak = Number(state.pet.streak || 0) + 1;
     state.pet.lastRecordDate = today;
     state.encourage.lastTaskReply = `已使用補記券補齊斷連，連勝延續為 ${state.pet.streak} 天！`;
-    saveState(); renderPet(); toast(`已使用補記券！連勝延續為 ${state.pet.streak} 天`);
+    saveState(); renderPet(); playFeedback_("reward_claim"); toast(`已使用補記券！連勝延續為 ${state.pet.streak} 天`);
   };
   document.getElementById("btnSavePetName").onclick = () => {
     getCurCat().customName = (document.getElementById("petCustomNameInput").value || "").trim().slice(0, 12);
@@ -2964,7 +3038,7 @@ function dailyCalendarSummary() {
     const rw = Number(b.dataset.claimRw || 0);
     state.encourage.claimedTasks[b.dataset.claimTask] = true; state.pet.coins += rw;
     state.encourage.lastTaskReply = `太棒了！成功領取任務獎勵 +${rw} 幣！`;
-    saveState(); renderPet(); toast(`已領取任務獎勵 +${rw} 幣`);
+    saveState(); renderPet(); playFeedback_("reward_claim"); toast(`已領取任務獎勵 +${rw} 幣`);
   };
 
   document.getElementById("btnSaveHomeCalTodo").onclick = async () => {
@@ -3029,7 +3103,9 @@ function dailyCalendarSummary() {
       const statsDateEl = document.getElementById("statsDateInput");
       if (statsDateEl && statsDateEl.value !== dVal) statsDateEl.value = dVal;
       closeEditModal_();
-      saveState(); renderStatsView(); renderPet(); toast("已更新帳務明細");
+      saveState(); renderStatsView(); renderPet();
+      playFeedback_(tx.type === "income" ? "save_inc" : "save_exp");
+      toast("已更新帳務明細");
       if (state.syncConfig.gasUrl && navigator.onLine) syncToCloud(false);
       return;
     }
@@ -3071,6 +3147,7 @@ function dailyCalendarSummary() {
     if (del) {
       const tx = state.txs.find(x => String(x.tx_id) === String(del.dataset.delTx));
       if (!tx) return;
+      playFeedback_("danger_del");
       if (!confirm(`確定要刪除「${tx.note || tx.category}」$${Number(tx.amount || 0).toLocaleString()} 嗎？`)) return;
       tx.deleted = true;
       tx.updated_at = new Date().toISOString();
@@ -3133,6 +3210,25 @@ function dailyCalendarSummary() {
   document.getElementById("gasUrlInput").value = state.syncConfig.gasUrl || "";
   document.getElementById("calendarIdInput").value = state.calConfig.calendarId || "";
   document.getElementById("sharedKeyInput").value = state.syncConfig.sharedKey || "";
+  const fbCfg = state.feedbackConfig || { sound: true, vibrate: true, volume: 0.45 };
+  document.getElementById("fbSoundCheck").checked = Boolean(fbCfg.sound);
+  document.getElementById("fbVibrateCheck").checked = Boolean(fbCfg.vibrate);
+  document.getElementById("fbVolumeRange").value = String(fbCfg.volume ?? 0.45);
+  document.getElementById("fbVolumeLabel").textContent = `${Math.round((fbCfg.volume ?? 0.45) * 100)}%`;
+  const saveFbCfg_ = () => {
+    const vol = Number(document.getElementById("fbVolumeRange").value || 0.45);
+    state.feedbackConfig = {
+      sound: Boolean(document.getElementById("fbSoundCheck").checked),
+      vibrate: Boolean(document.getElementById("fbVibrateCheck").checked),
+      volume: vol
+    };
+    document.getElementById("fbVolumeLabel").textContent = `${Math.round(vol * 100)}%`;
+    saveState();
+  };
+  document.getElementById("fbSoundCheck").onchange = saveFbCfg_;
+  document.getElementById("fbVibrateCheck").onchange = saveFbCfg_;
+  document.getElementById("fbVolumeRange").oninput = saveFbCfg_;
+  document.getElementById("btnTestFeedback").onclick = () => { saveFbCfg_(); playFeedback_("reward_claim"); toast("已播放音效與震動測試"); };
   document.getElementById("gasTemplateBox").textContent = GAS_TEMPLATE;
   document.getElementById("btnCopyGas").onclick = () => { navigator.clipboard?.writeText(GAS_TEMPLATE); toast("已複製 GAS 範本"); };
   document.getElementById("btnToggleKeyVis").onclick = () => { const i = document.getElementById("sharedKeyInput"); i.type = i.type === "password" ? "text" : "password"; };
