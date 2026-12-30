@@ -834,6 +834,21 @@
       </select>
       <input id="editItemNote" placeholder="備註（選填）" />
     </div>
+    <div id="editTxExtraFields" style="display:none; flex-direction:column; gap:10px;">
+      <div class="row-2">
+        <select id="editTxType">
+          <option value="expense">支出 (-)</option>
+          <option value="income">收入 (+)</option>
+        </select>
+        <input id="editTxAmount" type="number" min="1" placeholder="金額" />
+      </div>
+      <div class="row-2">
+        <input id="editTxDate" type="date" />
+        <input id="editTxTime" type="time" />
+      </div>
+      <select id="editTxCat" aria-label="分類"></select>
+      <input id="editTxNote" placeholder="品項/備註" />
+    </div>
     <div class="row-2">
       <button class="btn" type="button" id="btnCancelEdit">取消</button>
       <button class="btn primary" type="button" id="btnConfirmEdit">儲存修改</button>
@@ -2106,7 +2121,7 @@ function dailyCalendarSummary() {
     const dList = document.getElementById("v35PeriodTxList");
     if (statsGran === "day") {
       document.getElementById("v35DetailCount").textContent = `${periodTxs.length} 筆`;
-      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${t.note || t.category} <span class="badge">${t.category}</span></div><div class="tx-sub">${(t.created_at || "").replace("T", " ").slice(0, 16)}</div></div><div class="tx-amt ${t.type}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
+      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${t.note || t.category} <span class="badge">${t.category}</span></div><div class="tx-sub">${(t.created_at || "").replace("T", " ").slice(0, 16)}</div></div><div style="display:flex;align-items:center;gap:6px;"><div class="tx-amt ${t.type}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div><div class="item-actions"><button class="btn sm" type="button" data-edit-tx="${t.tx_id}">編輯</button><button class="btn sm danger" type="button" data-del-tx="${t.tx_id}">刪</button></div></div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
     } else {
       document.getElementById("v35DetailCount").textContent = `${mergedRows.length} 組`;
       dList.innerHTML = mergedRows.length ? mergedRows.map(r => `<div class="tx-item"><div><div class="tx-title">${r.title}</div><div class="tx-sub">${r.sub}</div></div><div class="tx-amt ${type}">${type === "expense" ? "-" : "+"}$${r.amt.toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">此區間尚無明細</div>';
@@ -2251,7 +2266,28 @@ function dailyCalendarSummary() {
 
   function openEditModal(kind, id, extra) {
     const extraBox = document.getElementById("editTodoExtraFields");
-    if (kind === "cat") {
+    const txBox = document.getElementById("editTxExtraFields");
+    const titleEl = document.getElementById("editItemTitle");
+    if (kind === "tx") {
+      const tx = state.txs.find(x => String(x.tx_id) === String(id)); if (!tx) return;
+      editingTarget = { kind: "tx", tx_id: tx.tx_id };
+      document.getElementById("editModalTitle").textContent = "編輯帳務明細";
+      if (titleEl) titleEl.style.display = "none";
+      if (extraBox) extraBox.style.display = "none";
+      if (txBox) txBox.style.display = "flex";
+      document.getElementById("editTxType").value = tx.type || "expense";
+      document.getElementById("editTxAmount").value = Number(tx.amount || 0);
+      const rawDt = String(tx.created_at || "");
+      document.getElementById("editTxDate").value = rawDt.slice(0, 10) || todayStr();
+      document.getElementById("editTxTime").value = rawDt.slice(11, 16) || "09:00";
+      const catSel = document.getElementById("editTxCat");
+      const cats = [...getLedgerCategories(tx.ledger_id || state.ledger)];
+      const curCat = tx.category || "其他";
+      if (!cats.includes(curCat)) cats.unshift(curCat);
+      catSel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+      catSel.value = curCat;
+      document.getElementById("editTxNote").value = tx.note || "";
+    } else if (kind === "cat") {
       const ledgerId = extra?.ledgerId || state.ledger;
       const idx = Number(extra?.idx ?? -1);
       const list = getLedgerCategories(ledgerId);
@@ -2259,28 +2295,31 @@ function dailyCalendarSummary() {
       if (!oldName) return;
       editingTarget = { kind: "cat", ledgerId, idx, oldName };
       document.getElementById("editModalTitle").textContent = "編輯記帳類別";
-      document.getElementById("editItemTitle").value = oldName;
+      if (titleEl) { titleEl.style.display = ""; titleEl.value = oldName; }
       if (extraBox) extraBox.style.display = "none";
+      if (txBox) txBox.style.display = "none";
     } else if (kind === "todo") {
       const item = state.todos.find(x => x.id === id); if (!item) return;
       editingTarget = { kind: "todo", id };
       document.getElementById("editModalTitle").textContent = "編輯待辦事項";
-      document.getElementById("editItemTitle").value = item.title || "";
+      if (titleEl) { titleEl.style.display = ""; titleEl.value = item.title || ""; }
       document.getElementById("editItemDate").value = item.date || todayStr();
       document.getElementById("editItemTime").value = item.time || "09:00";
       document.getElementById("editItemCat").value = item.cat || "memo";
       document.getElementById("editItemNote").value = item.note || "";
       if (extraBox) extraBox.style.display = "flex";
+      if (txBox) txBox.style.display = "none";
     } else {
       const ev = state.calEvents.find(x => x.id === id); if (!ev) return;
       editingTarget = { kind: "cal", id };
       document.getElementById("editModalTitle").textContent = "編輯行事曆事件";
-      document.getElementById("editItemTitle").value = ev.title || "";
+      if (titleEl) { titleEl.style.display = ""; titleEl.value = ev.title || ""; }
       document.getElementById("editItemDate").value = ev.date || todayStr();
       document.getElementById("editItemTime").value = ev.time || "09:00";
       document.getElementById("editItemCat").value = ev.kind || "event";
       document.getElementById("editItemNote").value = ev.description || "";
       if (extraBox) extraBox.style.display = "flex";
+      if (txBox) txBox.style.display = "none";
     }
     document.getElementById("editModalBackdrop").classList.add("open");
   }
@@ -2436,27 +2475,38 @@ function dailyCalendarSummary() {
       st.map(p => Math.round(p.y)),
       st.map((_, i) => i * 20)
     ]);
-    const body = {
-      options: "enable_pre_space",
-      requests: [{
-        writing_guide: { writing_area_width: w, writing_area_height: h },
-        ink,
-        language: lang
-      }]
-    };
-    const res = await fetch("https://inputtools.google.com/request?itc=" + encodeURIComponent(lang === "en" ? "en-t-i0-handwrit" : "zh-Hant-t-i0-handwrit") + "&app=demopage", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    if (Array.isArray(data) && data[0] === "SUCCESS" && data[1]?.[0]?.[1]) {
-      return data[1][0][1];
+    const tryList = lang === "en"
+      ? [{ itc: "en-t-i0-handwrit", language: "en" }]
+      : [
+          { itc: "zh-Hant-t-i0-handwrit", language: "zh-Hant" },
+          { itc: "zh-TW-t-i0-handwrit",   language: "zh-TW" },
+          { itc: "zh-t-i0-handwrit",      language: "zh" }
+        ];
+    for (const cfg of tryList) {
+      const body = {
+        options: "enable_pre_space",
+        requests: [{
+          writing_guide: { writing_area_width: w, writing_area_height: h },
+          ink,
+          language: cfg.language
+        }]
+      };
+      const res = await fetch("https://inputtools.google.com/request?itc=" + encodeURIComponent(cfg.itc) + "&app=demopage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (Array.isArray(data) && data[0] === "SUCCESS" && data[1]?.[0]?.[1]?.length) {
+        return data[1][0][1];
+      }
     }
     return [];
   }
 
   let hwRecTimer = null;
+  let hwLastCands = [];
   async function recognizeAllHw_() {
     if (!navigator.onLine) {
       toast("離線狀態無法雲端辨識，請用下方快鍵或手機手寫鍵盤");
@@ -2472,18 +2522,15 @@ function dailyCalendarSummary() {
       if (hwStrokesItem.length) {
         const cands = await callHandwritingApi_(hwStrokesItem, document.getElementById("hwItemCanvas"), "zh-Hant");
         if (cands.length) {
-          const top = cands[0].replace(/\s+/g, "");
-          draft.note = top;
-          const sysIn = document.getElementById("hwSysInput");
-          if (sysIn) sysIn.value = top;
-          for (const [k, cat] of Object.entries(state.aliases || {})) {
-            if (top.includes(k)) { draft.category = cat; break; }
-          }
-          const bar = document.getElementById("hwCandBar");
-          if (bar) {
-            const aliasCands = Object.keys(state.aliases || {}).slice(0, 6);
-            const merged = [...new Set([...cands.slice(0, 5), ...aliasCands])];
-            bar.innerHTML = merged.map(w => `<button type="button" class="hw-chip ${top === w ? "active" : ""}" data-hw-cand="${w}">${w}</button>`).join("");
+          hwLastCands = cands.slice(0, 6).map(s => s.replace(/\s+/g, "")).filter(Boolean);
+          const top = hwLastCands[0] || "";
+          if (top) {
+            draft.note = top;
+            const sysIn = document.getElementById("hwSysInput");
+            if (sysIn) sysIn.value = top;
+            for (const [k, cat] of Object.entries(state.aliases || {})) {
+              if (top.includes(k)) { draft.category = cat; break; }
+            }
           }
         }
       }
@@ -2498,8 +2545,9 @@ function dailyCalendarSummary() {
     const itemVal = (itemInput?.value || draft.note || "").trim();
     document.getElementById("hwPreviewItem").textContent = itemVal ? `品項：${itemVal}` : `品項：已繪製 ${hwStrokesItem.length} 筆`;
     document.getElementById("hwPreviewAmt").textContent = `$${Number(hwDraftAmt || draft.amount || 0).toLocaleString()}`;
-    const cands = Object.keys(state.aliases || {}).slice(0, 8);
-    document.getElementById("hwCandBar").innerHTML = cands.map(w => `<button type="button" class="hw-chip ${itemVal === w ? "active" : ""}" data-hw-cand="${w}">${w}</button>`).join("");
+    const aliasCands = Object.keys(state.aliases || {}).slice(0, 8);
+    const merged = hwLastCands.length ? [...new Set([...hwLastCands, ...aliasCands.slice(0, 4)])] : aliasCands;
+    document.getElementById("hwCandBar").innerHTML = merged.map(w => `<button type="button" class="hw-chip ${itemVal === w ? "active" : ""}" data-hw-cand="${w}">${w}</button>`).join("");
   }
   function openHwOverlay(targetId) {
     drawTargetId = targetId || "noteInput";
@@ -2533,6 +2581,7 @@ function dailyCalendarSummary() {
   };
   document.getElementById("btnHwClear").onclick = () => {
     hwStrokesItem.length = 0; hwStrokesAmt.length = 0;
+    hwLastCands = [];
     hwItemCtrl?.redraw(); hwAmtCtrl?.redraw();
     updateHwPreview();
   };
@@ -2749,7 +2798,13 @@ function dailyCalendarSummary() {
       category: draft.category, payment: document.getElementById("paymentSelect").value,
       note: document.getElementById("noteInput").value.trim() || draft.category,
       actor: document.getElementById("actorSelect").value,
-      created_at: `${txDate}T${new Date().toISOString().slice(11)}`, updated_at: new Date().toISOString(), deleted: false
+      created_at: (() => {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        return `${txDate}T${hh}:${mm}:${ss}`;
+      })(), updated_at: new Date().toISOString(), deleted: false
     };
     state.txs.unshift(tx); enqueuePendingTx_(tx); state.pet.coins += 10;
 
@@ -2931,9 +2986,42 @@ function dailyCalendarSummary() {
   document.getElementById("v37UpcomingChips").onclick = handleTodoOrCalActions;
   document.getElementById("btnClearDoneTasks").onclick = () => { state.todos = state.todos.filter(x => !x.done); saveState(); renderTodoLists(); renderCalGrid(); toast("已清除已完成待辦"); };
 
-  document.getElementById("btnCancelEdit").onclick = () => { editingTarget = null; document.getElementById("editModalBackdrop").classList.remove("open"); };
+    function closeEditModal_() {
+    editingTarget = null;
+    const titleEl = document.getElementById("editItemTitle");
+    if (titleEl) titleEl.style.display = "";
+    const extraBox = document.getElementById("editTodoExtraFields");
+    if (extraBox) extraBox.style.display = "flex";
+    const txBox = document.getElementById("editTxExtraFields");
+    if (txBox) txBox.style.display = "none";
+    document.getElementById("editModalBackdrop").classList.remove("open");
+  }
+  document.getElementById("btnCancelEdit").onclick = closeEditModal_;
+  document.getElementById("editModalBackdrop").addEventListener("click", e => {
+    if (e.target.id === "editModalBackdrop") closeEditModal_();
+  });
   document.getElementById("btnConfirmEdit").onclick = () => {
     if (!editingTarget) return;
+    if (editingTarget.kind === "tx") {
+      const tx = state.txs.find(x => String(x.tx_id) === String(editingTarget.tx_id)); if (!tx) return;
+      const amt = Number(document.getElementById("editTxAmount").value || 0);
+      if (amt <= 0) return toast("金額需大於 0");
+      const dVal = document.getElementById("editTxDate").value || todayStr();
+      const tVal = (document.getElementById("editTxTime").value || "09:00") + ":00";
+      tx.type = document.getElementById("editTxType").value || "expense";
+      tx.amount = amt;
+      tx.category = (document.getElementById("editTxCat").value || "").trim() || "其他";
+      tx.note = (document.getElementById("editTxNote").value || "").trim() || tx.category;
+      tx.created_at = `${dVal}T${tVal}`;
+      tx.updated_at = new Date().toISOString();
+      enqueuePendingTx_(tx);
+      const statsDateEl = document.getElementById("statsDateInput");
+      if (statsDateEl && statsDateEl.value !== dVal) statsDateEl.value = dVal;
+      closeEditModal_();
+      saveState(); renderStatsView(); renderPet(); toast("已更新帳務明細");
+      if (state.syncConfig.gasUrl && navigator.onLine) syncToCloud(false);
+      return;
+    }
     const title = document.getElementById("editItemTitle").value.trim(); if (!title) return toast("標題不可空白");
     if (editingTarget.kind === "cat") {
       const list = [...getLedgerCategories(editingTarget.ledgerId)];
@@ -2965,6 +3053,21 @@ function dailyCalendarSummary() {
   document.getElementById("btnV33ReloadCal").onclick = () => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr());
 
   document.getElementById("statsGranularityTabs").onclick = e => { const b = e.target.closest("[data-gran]"); if (!b) return; statsGran = b.dataset.gran; document.querySelectorAll("#statsGranularityTabs .stats-tab").forEach(x => x.classList.toggle("active", x === b)); renderStatsView(); };
+  document.getElementById("v35PeriodTxList").onclick = e => {
+    const ed = e.target.closest("[data-edit-tx]");
+    if (ed) { openEditModal("tx", ed.dataset.editTx); return; }
+    const del = e.target.closest("[data-del-tx]");
+    if (del) {
+      const tx = state.txs.find(x => String(x.tx_id) === String(del.dataset.delTx));
+      if (!tx) return;
+      if (!confirm(`確定要刪除「${tx.note || tx.category}」$${Number(tx.amount || 0).toLocaleString()} 嗎？`)) return;
+      tx.deleted = true;
+      tx.updated_at = new Date().toISOString();
+      enqueuePendingTx_(tx);
+      saveState(); renderStatsView(); renderPet(); toast("已刪除帳務明細");
+      if (state.syncConfig.gasUrl && navigator.onLine) syncToCloud(false);
+    }
+  };
   document.getElementById("statsDateInput").onchange = renderStatsView;
   document.getElementById("statsTypeSelect").onchange = renderStatsView;
   document.getElementById("ledgerSelect").onchange = e => { state.ledger = e.target.value; msPage = 1; shopPage = 1; saveState(); renderDraft(); renderStatsView(); renderPet(); };
