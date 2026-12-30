@@ -2606,11 +2606,16 @@ function dailyCalendarSummary() {
           hwLastCands = cands.slice(0, 6).map(s => s.replace(/\s+/g, "")).filter(Boolean);
           const top = hwLastCands[0] || "";
           if (top) {
-            draft.note = top;
-            const sysIn = document.getElementById("hwSysInput");
-            if (sysIn) sysIn.value = top;
-            for (const [k, cat] of Object.entries(state.aliases || {})) {
-              if (top.includes(k)) { draft.category = cat; break; }
+            if (drawTargetId === "homeCalTodoTitle") {
+              const todoHw = document.getElementById("homeCalTodoHw");
+              if (todoHw) todoHw.value = top;
+            } else {
+              draft.note = top;
+              const sysIn = document.getElementById("hwSysInput");
+              if (sysIn) sysIn.value = top;
+              for (const [k, cat] of Object.entries(state.aliases || {})) {
+                if (top.includes(k)) { draft.category = cat; break; }
+              }
             }
           }
         }
@@ -2622,10 +2627,12 @@ function dailyCalendarSummary() {
   }
 
   function updateHwPreview() {
-    const itemInput = document.getElementById("hwSysInput");
-    const itemVal = (itemInput?.value || draft.note || "").trim();
-    document.getElementById("hwPreviewItem").textContent = itemVal ? `品項：${itemVal}` : `品項：已繪製 ${hwStrokesItem.length} 筆`;
-    document.getElementById("hwPreviewAmt").textContent = `$${Number(hwDraftAmt || draft.amount || 0).toLocaleString()}`;
+    const isCalTodo = drawTargetId === "homeCalTodoTitle";
+    const itemInput = document.getElementById(isCalTodo ? "homeCalTodoHw" : "hwSysInput");
+    const targetEl = document.getElementById(drawTargetId || "noteInput");
+    const itemVal = (itemInput?.value || (isCalTodo ? targetEl?.value : draft.note) || "").trim();
+    document.getElementById("hwPreviewItem").textContent = (isCalTodo ? "標題：" : "品項：") + (itemVal || `已繪製 ${hwStrokesItem.length} 筆`);
+    document.getElementById("hwPreviewAmt").textContent = isCalTodo ? "行事曆/待辦" : `$${Number(hwDraftAmt || draft.amount || 0).toLocaleString()}`;
     const aliasCands = Object.keys(state.aliases || {}).slice(0, 8);
     const merged = hwLastCands.length ? [...new Set([...hwLastCands, ...aliasCands.slice(0, 4)])] : aliasCands;
     document.getElementById("hwCandBar").innerHTML = merged.map(w => `<button type="button" class="hw-chip ${itemVal === w ? "active" : ""}" data-hw-cand="${w}">${w}</button>`).join("");
@@ -2639,9 +2646,19 @@ function dailyCalendarSummary() {
   document.getElementById("hwCandBar").onclick = e => {
     const b = e.target.closest("[data-hw-cand]"); if (!b) return;
     const w = b.dataset.hwCand;
+    const targetId = drawTargetId || "noteInput";
+    if (targetId === "homeCalTodoTitle") {
+      const todoHw = document.getElementById("homeCalTodoHw");
+      if (todoHw) todoHw.value = w;
+      const tEl = document.getElementById(targetId);
+      if (tEl) tEl.value = w;
+      updateHwPreview();
+      return;
+    }
     draft.note = w;
     if (state.aliases[w]) draft.category = state.aliases[w];
-    if (document.getElementById(drawTargetId || "noteInput")) document.getElementById(drawTargetId || "noteInput").value = w;
+    const tEl = document.getElementById(targetId);
+    if (tEl) tEl.value = w;
     updateHwPreview(); renderDraft();
   };
   document.getElementById("hwMiniKeys").onclick = e => {
@@ -2668,16 +2685,25 @@ function dailyCalendarSummary() {
   };
   document.getElementById("btnHwClose").onclick = () => document.getElementById("hwOverlay").classList.remove("open");
   document.getElementById("btnHwDone").onclick = () => {
-    if (hwDraftAmt > 0) draft.amount = hwDraftAmt;
-    const hwVal = (document.getElementById("hwSysInput")?.value || "").trim();
-    if (hwVal) {
-      if (drawTargetId && drawTargetId !== "noteInput") {
-        const tEl = document.getElementById(drawTargetId);
-        if (tEl) tEl.value = hwVal;
-      } else {
-        parseVoiceIntoDraft(hwVal);
+    const targetId = drawTargetId || "noteInput";
+    if (targetId === "homeCalTodoTitle") {
+      const todoHw = document.getElementById("homeCalTodoHw");
+      const val = (todoHw?.value || hwLastCands[0] || document.getElementById(targetId)?.value || "").trim();
+      const tEl = document.getElementById(targetId);
+      if (val && tEl) tEl.value = val;
+      if (todoHw) todoHw.value = "";
+      const deck = document.querySelector('[data-v38-deck="homecaltodo"]');
+      if (deck) {
+        deck.querySelectorAll("[data-v38-mode]").forEach(x => x.classList.toggle("active", x.dataset.v38Mode === "text"));
+        deck.parentElement.querySelectorAll("[data-v38-panel]").forEach(p => p.classList.toggle("active", p.dataset.v38Panel === "homecaltodo-text"));
       }
+      document.getElementById("hwOverlay").classList.remove("open");
+      toast(val ? `已帶入標題：「${val}」` : "已關閉塗鴉");
+      return;
     }
+    if (hwDraftAmt > 0) draft.amount = hwDraftAmt;
+    const hwVal = (document.getElementById("hwSysInput")?.value || hwLastCands[0] || "").trim();
+    if (hwVal) parseVoiceIntoDraft(hwVal);
     renderDraft();
     document.getElementById("hwOverlay").classList.remove("open");
     const strokeNote = (hwStrokesItem.length || hwStrokesAmt.length) ? `（含 ${hwStrokesItem.length + hwStrokesAmt.length} 筆畫）` : "";
@@ -2793,33 +2819,48 @@ function dailyCalendarSummary() {
       mainVoiceBtn
     );
   }
+  function switchV38DeckToText_(deckPrefix) {
+    const deck = document.querySelector(`[data-v38-deck="${deckPrefix}"]`);
+    if (!deck) return;
+    deck.querySelectorAll("[data-v38-mode]").forEach(x => x.classList.toggle("active", x.dataset.v38Mode === "text"));
+    deck.parentElement.querySelectorAll("[data-v38-panel]").forEach(p => p.classList.toggle("active", p.dataset.v38Panel === `${deckPrefix}-text`));
+  }
   document.querySelectorAll("[data-v38-voice-btn]").forEach(btn => {
     btn.dataset.idleLabel = btn.textContent;
     btn.onclick = () => {
-      const target = document.getElementById(btn.dataset.v38VoiceBtn);
-      startSpeechCapture(t => { if (target) { target.value = t; toast(`已帶入：「${t}」`); } }, null, btn);
+      const targetId = btn.dataset.v38VoiceBtn;
+      const target = document.getElementById(targetId);
+      startSpeechCapture(t => {
+        if (target) {
+          target.value = t;
+          if (targetId === "homeCalTodoTitle") switchV38DeckToText_("homecaltodo");
+          toast(`已帶入：「${t}」`);
+        }
+      }, null, btn);
     };
   });
   document.querySelectorAll("[data-v38-parse-voice]").forEach(btn => {
     btn.onclick = () => {
-      const [, targetId] = String(btn.dataset.v38ParseVoice || "").split(":");
+      const [deckPrefix, targetId] = String(btn.dataset.v38ParseVoice || "").split(":");
       const fb = btn.previousElementSibling;
       const target = document.getElementById(targetId);
       if (fb && target && fb.value.trim()) {
         target.value = fb.value.trim();
         fb.value = "";
+        if (deckPrefix) switchV38DeckToText_(deckPrefix);
         toast("已拆解帶入標題");
       }
     };
   });
   document.querySelectorAll("[data-v38-parse-hw]").forEach(btn => {
     btn.onclick = () => {
-      const [, targetId] = String(btn.dataset.v38ParseHw || "").split(":");
+      const [deckPrefix, targetId] = String(btn.dataset.v38ParseHw || "").split(":");
       const hw = btn.previousElementSibling;
       const target = document.getElementById(targetId);
       if (hw && target && hw.value.trim()) {
         target.value = hw.value.trim();
         hw.value = "";
+        if (deckPrefix) switchV38DeckToText_(deckPrefix);
         toast("已將手寫內容帶入標題");
       }
     };
