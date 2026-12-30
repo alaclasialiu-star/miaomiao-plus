@@ -1,0 +1,2961 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1e293b" />
+<link rel="manifest" href="./manifest.json" />
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+<meta name="description" content="喵喵記帳PLUS：家庭與工作室帳務、行事曆、待辦及貓咪養成。" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>喵喵記帳PLUS</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --brand: #0f766e;
+    --brand-soft: #ccfbf1;
+    --accent: #f59e0b;
+    --danger: #e11d48;
+    --ok: #16a34a;
+    --radius: 18px;
+    --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body, .app {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    height: 100dvh; max-height: 100dvh; overflow: hidden;
+  }
+  .app { width: 100%; max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; }
+  header.topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(246, 247, 249, 0.94); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+    padding: 6px 10px; min-height: 44px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+  }
+  .brand-title { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .pill-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  select, input, textarea {
+    font: inherit; color: var(--ink); background: var(--card);
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; outline: none;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--brand); }
+  header.topbar select { max-width: 118px; padding: 6px 7px; font-size: 12px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); white-space: nowrap; }
+  .badge.warn { background: #fef3c7; color: #b45309; }
+  .badge.syncing { background: #e0f2fe; color: #0369a1; }
+
+  main { flex: 1; min-height: 0; padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+  .view { display: none; flex-direction: column; gap: 10px; height: 100%; min-height: 0; }
+  .view.active { display: flex; }
+  .view:not(#view-record).active { overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 18px; }
+  #view-record.active { gap: 0; padding: 0; overflow: hidden; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); }
+  .record-main-card { height: 100%; flex: 1; min-height: 0; padding: 8px 9px; border-radius: 16px; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+
+  .drawer-backdrop { position: fixed; inset: 0; z-index: 38; background: rgba(15, 23, 42, 0.45); opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+  .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+  aside.side-drawer {
+    position: fixed; top: 0; left: 0; bottom: 0; z-index: 42; width: min(272px, 80vw);
+    background: #fff; border-right: 1px solid var(--line); box-shadow: 12px 0 32px rgba(15, 23, 42, 0.16);
+    transform: translateX(-100%); transition: transform .24s ease;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  aside.side-drawer.open { transform: translateX(0); }
+  .drawer-head { display: flex; align-items: center; justify-content: space-between; font-weight: 900; font-size: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .drawer-nav-btn { width: 100%; border: 1.5px solid var(--line); background: #f8fafc; color: var(--ink); border-radius: 12px; padding: 11px 12px; font-weight: 800; font-size: 14px; text-align: left; cursor: pointer; }
+  .drawer-nav-btn.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+
+  .v34-tab-strip { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; flex-shrink: 0; }
+  .v34-pill { text-align: center; padding: 7px 8px; font-size: 12.5px; font-weight: 900; border-radius: 12px; border: 1.5px solid #cbd5e1; background: #f1f5f9; color: #475569; cursor: pointer; transition: transform .16s ease, box-shadow .16s ease; }
+  .v34-pill.active[data-hpane="acct"] { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .v34-pill.active[data-hpane="caltodo"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .v34-pill.pulse-hint { transform: scale(1.03); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25); }
+  .v32-pane { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 6px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .v32-pane.active { display: flex; }
+  #v32-pane-acct.active { overflow: hidden; }
+
+  .rec-header-strip { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .rec-cat-mini { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 5px; border-radius: 12px; border: 1.5px solid #99f6e4; background: #f0fdfa; cursor: pointer; flex-shrink: 0; }
+  .pet-avatar { width: 78px; height: 78px; border-radius: 22px; background: #fff; border: 2px solid #99f6e4; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .pet-avatar.mini-cat-icon { width: 34px; height: 34px; border-radius: 10px; border-width: 1.5px; }
+  .rec-cat-label { display: flex; flex-direction: column; line-height: 1.1; font-size: 11px; font-weight: 800; }
+
+  .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1; }
+  .seg-btn { padding: 7px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .seg-btn.active.expense { background: #ffe4e6; border-color: #fb7185; color: #be123c; }
+  .seg-btn.active.income { background: #dcfce7; border-color: #4ade80; color: #15803d; }
+
+  .amount-display { background: #0f172a; color: #f8fafc; border-radius: 12px; padding: 7px 12px; display: flex; align-items: baseline; justify-content: space-between; flex-shrink: 0; }
+  .amount-display .label { font-size: 11px; color: #94a3b8; font-weight: 700; }
+  .amount-display .num { font-size: clamp(22px, 6vw, 32px); font-weight: 900; font-variant-numeric: tabular-nums; }
+
+  .mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; flex-shrink: 0; }
+  .mode-tab { padding: 6px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-weight: 800; font-size: 12px; cursor: pointer; }
+  .mode-tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .input-panel { display: none; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .input-panel.active { display: flex; }
+  .voice-btn { width: 100%; padding: 9px 10px; border-radius: 10px; border: none; background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; font-weight: 900; font-size: 13px; cursor: pointer; }
+  .voice-btn.recording { background: linear-gradient(135deg, #e11d48, #be123c); }
+  /* 緊湊手寫輸入區 */
+  .hw-sys-box { border: 1.5px solid #99f6e4; background: #f0fdfa; border-radius: 10px; padding: 6px 7px; display: flex; flex-direction: column; gap: 4px; }
+  .hw-sys-row { display: flex; align-items: center; gap: 6px; }
+  .hw-sys-row input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 12.5px; }
+
+  .meta-bar { display: flex; gap: 5px; flex-wrap: wrap; flex-shrink: 0; }
+  .v32-acct-mini-tools { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .v16-pill-btn { padding: 4px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 11px; font-weight: 800; cursor: pointer; }
+  .v16-pill-btn.active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .v16-pill-btn.save-mode { background: #dcfce7; border-color: #4ade80; color: #166534; }
+  .v16-chg-pop { display: none; align-items: center; gap: 5px; flex-wrap: wrap; padding: 6px 8px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; font-size: 11px; flex-shrink: 0; }
+  .v16-chg-pop.open { display: flex; }
+
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 68px; overflow-y: auto; flex-shrink: 0; }
+  .cat-chip { padding: 5px 3px; border-radius: 9px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11.5px; font-weight: 800; text-align: center; cursor: pointer; }
+  .cat-chip.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+  .numpad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .key { height: 100%; min-height: 34px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: clamp(16px, 4.2vw, 22px); font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 #e2e8f0; }
+  .key:active { transform: translateY(2px); box-shadow: none; }
+  .key.fn { background: #f1f5f9; font-size: 13px; color: #334155; }
+  .key.save { grid-column: span 3; min-height: 40px; background: #0f766e; color: #fff; border-color: #0f766e; font-size: 16px; box-shadow: 0 3px 0 #115e59; }
+
+  .btn { padding: 9px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font-weight: 800; font-size: 13px; cursor: pointer; }
+  .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .btn.danger { background: #ffe4e6; color: #be123c; border-color: #fecdd3; }
+  .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 10px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.55; }
+  pre.codebox { background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 12px; font-size: 11px; overflow-x: auto; max-height: 240px; margin: 0; }
+
+  .v32-svc-card { background: #f8fafc; border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .v32-svc-card.blue { background: #eff6ff; border-color: #bfdbfe; }
+  .v32-svc-title { font-weight: 900; font-size: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .v38-mode-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .v38-mtab { border: 1.5px solid var(--line); background: #fff; color: var(--ink); border-radius: 12px; padding: 8px 6px; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+  .v38-mtab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .v38-panel { display: none; flex-direction: column; gap: 6px; }
+  .v38-panel.active { display: flex; }
+  .v38-voice-cta { width: 100%; border: none; border-radius: 12px; padding: 10px 12px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 800; cursor: pointer; }
+  .v38-fallback-row, .v38-hw-row, .v38-hw-foot { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+  .v38-fallback-row input, .v38-hw-row input { flex: 1; min-width: 0; }
+  .v38-hw-box { border: 1.5px solid #99f6e4; background: #f0fdfa; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+
+  .stats-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+  .stats-tab { padding: 9px; border-radius: 12px; border: 1.5px solid var(--line); background: #f8fafc; font-weight: 800; font-size: 13px; cursor: pointer; }
+  .stats-tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .stat .k { font-size: 11px; color: var(--muted); font-weight: 700; }
+  .stat .v { font-size: 18px; font-weight: 900; margin-top: 2px; }
+  .compare-box { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #f8fafc; }
+  .compare-box .t { font-size: 12px; color: var(--muted); font-weight: 700; }
+  .compare-box .v { font-size: 24px; font-weight: 900; margin-top: 2px; }
+  .compare-box .d { font-size: 13px; font-weight: 800; margin-top: 4px; }
+  .delta-up { color: #be123c; }
+  .delta-down { color: #15803d; }
+  canvas.chart-canvas { width: 100%; border-radius: 12px; background: #fff; display: block; }
+  .legend-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 999px; }
+  .legend-line { width: 16px; height: 0; border-top: 3px solid #0f766e; display: inline-block; }
+  .legend-line.dashed { border-top-style: dashed; border-top-color: #94a3b8; }
+
+  .tx-list, .v35-period-list, .v28-cal-event-list, .v29-memo-list, .alias-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .tx-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 12px; border-radius: 14px; border: 1px solid var(--line); background: #fff; }
+  .tx-title { font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .tx-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .tx-amt { font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
+  .tx-amt.expense { color: #be123c; }
+  .tx-amt.income { color: #15803d; }
+  .v28-cal-event-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid #bfdbfe; background: #eff6ff; font-size: 12px; }
+  .v29-memo-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; font-size: 12.5px; }
+  .v29-memo-row.done { opacity: 0.62; text-decoration: line-through; background: #f8fafc; }
+  .item-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .alias-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #f8fafc; font-size: 12px; }
+
+  .v37-cal-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .v37-view-seg { display: inline-flex; background: #f1f5f9; border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; }
+  .v37-view-btn { border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; cursor: pointer; }
+  .v37-view-btn.active { background: #2563eb; color: #fff; }
+  .v37-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+  .v37-cal-dow { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .v37-cal-cell { border: 1px solid #dbeafe; background: #fff; border-radius: 9px; padding: 5px 4px; min-height: 58px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; text-align: left; }
+  .v37-cal-cell.muted { opacity: 0.45; background: #f8fafc; }
+  .v37-cal-cell.selected { border-color: #2563eb; background: #eff6ff; }
+  .v37-cal-day { font-size: 11px; font-weight: 900; }
+  .v37-cal-dot { font-size: 9.5px; padding: 1px 4px; border-radius: 5px; background: #dbeafe; color: #1d4ed8; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .v37-upcoming-strip { margin-top: 8px; padding: 8px 10px; border-radius: 11px; background: #f0fdfa; border: 1px solid #99f6e4; display: flex; flex-direction: column; gap: 5px; }
+  .v37-upcoming-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 900; color: #0f766e; }
+  .v37-upcoming-chips { display: flex; gap: 6px; overflow-x: auto; }
+  .v37-upcoming-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: #fff; border: 1px solid #5eead4; font-size: 11.5px; font-weight: 700; color: #115e59; cursor: pointer; }
+
+  .pet-系-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
+  .pet-系-tab { padding: 7px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+  .pet-系-tab.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .cat-variant-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
+  @media (min-width: 520px) { .cat-variant-bar { grid-template-columns: repeat(4, 1fr); } }
+  .cat-var-btn { padding: 8px 6px; border-radius: 12px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 12px; font-weight: 800; cursor: pointer; }
+  .cat-var-btn.active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .cat-var-btn.locked { opacity: 0.75; border-style: dashed; }
+  .stage-bar { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin: 6px 0; }
+  .stage-chip { padding: 3px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer; }
+  .stage-chip.unlocked { border-color: #38bdf8; background: #e0f2fe; color: #0369a1; }
+  .stage-chip.active { border-color: #0f766e; background: #0f766e; color: #fff; }
+  .stage-pill { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #e0f2fe; color: #0369a1; }
+  .xp-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin: 8px auto 4px; max-width: 340px; }
+  .xp-fill { height: 100%; background: linear-gradient(90deg, #0f766e, #14b8a6); transition: width .35s ease; }
+  .pet-sub { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; max-width: 340px; margin: 0 auto 8px; }
+  /* 任務分類分頁與回覆狀態條 + 可領取燈號 */
+  .task-cat-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 8px; }
+  .task-cat-tab { position: relative; padding: 6px 2px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11px; font-weight: 800; cursor: pointer; color: #475569; }
+  .task-cat-tab.active { background: #0f766e; border-color: #0f766e; color: #fff; }
+  .task-cat-tab.has-claim::after {
+    content: ""; position: absolute; top: 3px; right: 3px;
+    width: 8px; height: 8px; border-radius: 999px;
+    background: #ef4444; box-shadow: 0 0 0 2px #fff;
+  }
+  .task-cat-tab.active.has-claim::after { background: #facc15; box-shadow: 0 0 0 2px #0f766e; }
+  .drawer-nav-btn { position: relative; }
+  .drawer-nav-btn.has-claim::after {
+    content: ""; position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+    width: 9px; height: 9px; border-radius: 999px;
+    background: #ef4444; box-shadow: 0 0 0 2px #fff;
+  }
+  .rec-cat-mini { position: relative; }
+  .rec-cat-mini.has-claim::after {
+    content: ""; position: absolute; top: -3px; right: -3px;
+    width: 10px; height: 10px; border-radius: 999px;
+    background: #ef4444; box-shadow: 0 0 0 2px #fff;
+  }
+  #btnQuickPet.has-claim::after {
+    content: ""; position: absolute; top: -3px; right: -3px;
+    width: 9px; height: 9px; border-radius: 999px;
+    background: #ef4444; box-shadow: 0 0 0 2px #fff;
+  }
+  /* 手機 iOS/Android 輸入防自動放大與畫布觸控防滾動 */
+  @media (max-width: 640px) {
+    input, select, textarea { font-size: 16px !important; }
+    .hw-sys-row input { font-size: 15px !important; }
+    .v38-hw-row input, .v38-fallback-row input { font-size: 15px !important; }
+  }
+  .task-reply-banner { margin-bottom: 8px; padding: 7px 10px; border-radius: 10px; background: #f0fdfa; border: 1px solid #99f6e4; font-size: 12px; font-weight: 700; color: #115e59; }
+  .v16-task-list { display: flex; flex-direction: column; gap: 8px; }
+  .v16-task-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--line); background: #f8fafc; }
+  .v16-task-row.done { background: #f0fdfa; border-color: #99f6e4; }
+  .v16-task-bar { height: 6px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 4px; }
+  .v16-task-fill { height: 100%; background: linear-gradient(90deg, #0f766e, #2dd4bf); }
+  .v16-milestone-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+  .v16-ms-badge { padding: 8px 6px; border-radius: 12px; border: 1.5px solid var(--line); background: #f8fafc; text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); }
+  .v16-ms-badge.unlocked { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .shop-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+  .shop-tab { padding: 6px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+  .shop-tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .shop-pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .shop-item { border: 1.5px solid var(--line); border-radius: 16px; padding: 12px; background: #fff; display: flex; flex-direction: column; gap: 6px; }
+  .shop-item.equipped { border-color: var(--brand); background: #f0fdfa; }
+
+  .hw-overlay { position: fixed; inset: 0; z-index: 45; background: #0f172a; color: #f8fafc; display: none; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .hw-overlay.open { display: flex; }
+  .hw-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 10px 12px; background: #1e293b; border-bottom: 1px solid #334155; }
+  .hw-cand-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #1e293b; overflow-x: auto; min-height: 44px; }
+  .hw-chip { padding: 6px 10px; border-radius: 999px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 12px; font-weight: 800; white-space: nowrap; cursor: pointer; }
+  .hw-chip.active { background: #0f766e; border-color: #2dd4bf; color: #fff; }
+  .hw-zones { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; min-height: 0; }
+  .hw-zone { position: relative; flex: 1; border-radius: 16px; background: #fff; border: 2px solid #334155; overflow: hidden; }
+  .hw-zone.amt-zone { flex: 0 0 34%; border-color: #f59e0b; }
+  .hw-zone-tag { position: absolute; left: 10px; top: 8px; z-index: 2; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, 0.78); color: #f8fafc; pointer-events: none; }
+  .hw-guide-line { position: absolute; left: 0; right: 0; top: 52%; border-top: 1.5px dashed rgba(100,116,139,0.35); pointer-events: none; }
+  canvas.hw-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .hw-bottom { padding: 10px 12px; background: #1e293b; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 8px; }
+  .hw-preview { display: flex; align-items: center; justify-content: space-between; background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 8px 12px; font-size: 13px; }
+  .hw-mini-keys { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .hw-mkey { height: 40px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-weight: 800; font-size: 14px; cursor: pointer; }
+
+  .modal-backdrop { position: fixed; inset: 0; z-index: 55; background: rgba(15, 23, 42, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-backdrop.open { display: flex; }
+  .modal-card { width: 100%; max-width: 420px; background: #fff; border-radius: 16px; padding: 16px; border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+
+  .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(16px); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; opacity: 0; pointer-events: none; transition: all .22s ease; z-index: 60; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="side-drawer" id="sideDrawer" aria-label="功能選單">
+    <div class="drawer-head">
+      <span>🐱 喵喵記帳PLUS</span>
+      <button class="btn sm" id="btnCloseDrawer">✕</button>
+    </div>
+    <button class="drawer-nav-btn active" data-tab="record">✨ 萬用輸入首頁</button>
+    <button class="drawer-nav-btn" data-tab="stats">📊 帳務統計與明細</button>
+    <button class="drawer-nav-btn" data-tab="caltodo">📅 行事曆與待辦</button>
+    <button class="drawer-nav-btn" data-tab="pet">🐾 喵窩與夥伴</button>
+    <button class="drawer-nav-btn" data-tab="sync">⚙️ 一般設定與雲端</button>
+    <button class="drawer-nav-btn" data-tab="help">📖 使用說明</button>
+  </aside>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand-title">
+      <button class="btn sm" id="btnOpenDrawer" aria-label="開啟側邊選單" title="喵喵記帳PLUS 選單" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">☰ 喵喵記帳PLUS</button>
+      <select id="ledgerSelect" aria-label="帳簿切換">
+        <option value="shared">共同/家用</option>
+        <option value="studio">美甲工作室</option>
+        <option value="personal_husband">個人・老公</option>
+        <option value="personal_wife">個人・老婆</option>
+      </select>
+    </div>
+    <div class="pill-row" style="flex-wrap:nowrap;">
+      <button class="btn sm" id="btnQuickHome" type="button" title="回輸入首頁">🏠 首頁</button>
+      <button class="btn sm" id="btnQuickPet" type="button" title="喵喵夥伴頁" style="position:relative;">🐾 夥伴</button>
+      <button class="btn sm" id="btnSyncNow" type="button" title="點擊立即同步" style="display:inline-flex;align-items:center;gap:4px;white-space:nowrap;">同步 <span id="syncBadge" class="badge warn" style="padding:1px 6px;">0</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-record" class="view active">
+      <div class="card record-main-card">
+        <div class="v34-tab-strip" id="v32HomeTabs" role="tablist">
+          <button class="v34-pill active" data-hpane="acct" role="tab">💰 記帳</button>
+          <button class="v34-pill" data-hpane="caltodo" role="tab">📅 行事曆/待辦</button>
+        </div>
+
+        <div class="v32-pane active" id="v32-pane-acct">
+          <div class="rec-header-strip">
+            <div class="rec-cat-mini" id="btnGoPetFromHome" title="前往養成小屋">
+              <div class="pet-avatar mini-cat-icon" id="petAvatar"></div>
+              <div class="rec-cat-label">
+                <span id="homeCatName">三花貓</span>
+                <span class="badge" id="homeCatLv">Lv.1</span>
+              </div>
+            </div>
+            <div class="type-switch">
+              <button class="seg-btn expense active" id="btnTypeExpense">支出 (-)</button>
+              <button class="seg-btn income" id="btnTypeIncome">收入 (+)</button>
+            </div>
+          </div>
+
+          <div class="amount-display">
+            <span class="label" id="amountModeLabel">大數字鍵輸入</span>
+            <span class="num" id="amountDisplay">$0</span>
+          </div>
+
+          <div class="mode-tabs">
+            <button class="mode-tab active" data-mode="keypad">🔢 數字鍵</button>
+            <button class="mode-tab" data-mode="voice">🎙️ 語音</button>
+            <button class="mode-tab" data-mode="draw">✍️ 手寫</button>
+          </div>
+
+          <div class="input-panel" id="panel-voice">
+            <button class="voice-btn" id="btnVoice">🎙️ 點一下開始說（例：拿鐵 65 跟貓罐頭 120）</button>
+            <div class="row-2">
+              <input id="voiceFallbackInput" placeholder="iPhone 備援：貼上或輸入語音逐字稿" />
+              <button class="btn sm primary" id="btnParseFallback">拆解語句</button>
+            </div>
+            <div class="hint" id="voiceStatus">支援本地中文數字、拆句、別名與「撤銷上一筆」。</div>
+          </div>
+
+          <div class="input-panel" id="panel-draw">
+            <div class="hw-sys-box">
+              <div class="hw-sys-row">
+                <input id="hwSysInput" placeholder="請切到手機手寫鍵盤寫品項/金額（例：拿鐵 65）" />
+                <button class="btn sm primary" id="btnHwSysParse">拆解帶入</button>
+              </div>
+              <div class="v38-hw-foot">
+                <span class="hint" style="font-size:11px;">原生手寫或塗鴉輸入</span>
+                <button class="btn sm" id="btnOpenHwFullscreen">🎨 全螢幕塗鴉</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="input-panel active" id="panel-keypad">
+            <div class="row-2">
+              <input id="noteInput" placeholder="品項/備註（例：拿鐵、材料）" />
+              <select id="actorSelect">
+                <option value="husband">👨 老公記</option>
+                <option value="wife">👩 老婆記</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="meta-bar" style="align-items:center;">
+            <input type="date" id="txDateInput" style="padding:5px 7px; font-size:12px;" />
+            <select id="paymentSelect" style="padding:5px 7px; font-size:12px;">
+              <option value="現金">💵 現金</option>
+              <option value="信用卡">💳 信用卡</option>
+              <option value="行動支付">📱 行動支付</option>
+              <option value="悠遊卡">🚇 悠遊卡</option>
+              <option value="轉帳">🏦 轉帳</option>
+            </select>
+            <button class="btn sm" id="btnLearnAlias">＋記住別名</button>
+            <button class="v16-pill-btn" id="btnToggleChange" type="button">🪙 智慧找零</button>
+            <button class="v16-pill-btn" id="btnToggleSavedMode" type="button">🎉 省下來也算</button>
+            <span class="hint" id="v16VoucherInline" style="margin-left:auto; font-weight:700; white-space:nowrap;">🎫 補記券 2</span>
+          </div>
+
+          <div class="v16-chg-pop" id="v16ChangePop">
+            <span>實付：</span>
+            <button class="v16-pill-btn active" data-pay="100" type="button">100</button>
+            <button class="v16-pill-btn" data-pay="500" type="button">500</button>
+            <button class="v16-pill-btn" data-pay="1000" type="button">1000</button>
+            <input id="v16ChangeInput" type="number" placeholder="找回" style="width:74px; padding:3px 6px; font-size:11px;" />
+            <button class="v16-pill-btn active" id="btnCalcChange" type="button">套用花費</button>
+          </div>
+
+          <div class="cat-grid" id="catGrid"></div>
+
+          <div class="numpad" id="numpad">
+            <button class="key" data-k="7">7</button><button class="key" data-k="8">8</button><button class="key" data-k="9">9</button>
+            <button class="key" data-k="4">4</button><button class="key" data-k="5">5</button><button class="key" data-k="6">6</button>
+            <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
+            <button class="key fn" data-k="00">00</button><button class="key" data-k="0">0</button><button class="key fn" data-k="back">⌫</button>
+            <button class="key fn" data-k="clear">清空</button><button class="key fn" data-k="+100">+100</button><button class="key fn" data-k="undo">撤銷上筆</button>
+            <button class="key save" id="btnSaveTx">✅ 確認入帳（+幣）</button>
+          </div>
+        </div>
+
+        <div class="v32-pane" id="v32-pane-caltodo">
+          <div class="v32-svc-card blue">
+            <div class="v32-svc-title" style="color:#1d4ed8;">
+              <span>📅 行事曆與待辦新增</span>
+              <select id="homeTodoCat" style="width:auto; padding:4px 8px; font-size:12px;">
+                <option value="memo">📝 一般待辦</option>
+                <option value="shopping">🛒 採購補貨</option>
+                <option value="settle">💸 待結算</option>
+                <option value="reminder">🔔 固定帳單</option>
+              </select>
+            </div>
+            <div class="v38-mode-tabs" data-v38-deck="homecaltodo">
+              <button class="v38-mtab active" type="button" data-v38-mode="text">⌨️ 文字</button>
+              <button class="v38-mtab" type="button" data-v38-mode="voice">🎙️ 語音</button>
+              <button class="v38-mtab" type="button" data-v38-mode="draw">✍️ 手寫</button>
+            </div>
+            <div class="v38-panel active" data-v38-panel="homecaltodo-text">
+              <input id="homeCalTodoTitle" placeholder="標題（例：繳房租、貓砂補貨、牙醫回診）" />
+            </div>
+            <div class="v38-panel" data-v38-panel="homecaltodo-voice">
+              <button class="v38-voice-cta" type="button" data-v38-voice-btn="homeCalTodoTitle">🎙️ 點一下開始說</button>
+              <div class="v38-fallback-row"><input id="homeCalTodoVoiceFb" placeholder="貼上語音逐字稿" /><button class="btn sm primary" type="button" data-v38-parse-voice="homecaltodo:homeCalTodoTitle">拆解</button></div>
+            </div>
+            <div class="v38-panel" data-v38-panel="homecaltodo-draw">
+              <div class="v38-hw-box">
+                <div class="v38-hw-row"><input id="homeCalTodoHw" placeholder="手寫鍵盤輸入" /><button class="btn sm primary" type="button" data-v38-parse-hw="homecaltodo:homeCalTodoTitle">帶入</button></div>
+                <div class="v38-hw-foot"><span class="hint">或開啟塗鴉</span><button class="btn sm" type="button" data-v38-open-canvas="homeCalTodoTitle">🎨 塗鴉</button></div>
+              </div>
+            </div>
+            <div class="row-2">
+              <input id="homeCalTodoDate" type="date" />
+              <input id="homeCalTodoTime" type="time" value="09:00" />
+            </div>
+            <input id="homeCalTodoNote" placeholder="備註（選填）" />
+            <label style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; color:#1d4ed8;">
+              <input type="checkbox" id="homeCalTodoSyncCal" checked style="width:auto;" /> 登錄到行事曆（並同步 Google Tasks）
+            </label>
+            <button class="btn primary" id="btnSaveHomeCalTodo" style="background:#2563eb; border-color:#2563eb;">＋ 登錄行事曆與待辦</button>
+          </div>
+
+          <div class="card" id="homeCalTodoDisplayHost" style="padding:10px 12px;"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-stats" class="view">
+      <div class="card">
+        <div class="stats-tabs" id="statsGranularityTabs">
+          <button class="stats-tab active" data-gran="day">日分析</button>
+          <button class="stats-tab" data-gran="week">週分析</button>
+          <button class="stats-tab" data-gran="month">月分析</button>
+          <button class="stats-tab" data-gran="year">年分析</button>
+        </div>
+        <div class="row-2" style="margin-bottom:8px;">
+          <input type="date" id="statsDateInput" />
+          <select id="statsTypeSelect"><option value="expense">支出分析</option><option value="income">收入分析</option></select>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><div class="k" id="stLabelMain">當期支出</div><div class="v" id="stValMain">$0</div></div>
+          <div class="stat"><div class="k" id="stLabelAvg">日均支出</div><div class="v" id="stValAvg">$0</div></div>
+          <div class="stat"><div class="k">筆數</div><div class="v" id="stValCount">0</div></div>
+        </div>
+        <div style="margin-top:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-weight:800; font-size:13px;" id="v35DetailTitle">日逐筆明細</span>
+            <span class="hint" id="v35DetailCount">0 筆</span>
+          </div>
+          <div class="v35-period-list" id="v35PeriodTxList"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:800; margin-bottom:8px;" id="cmpCardTitle">日比較</div>
+        <div class="compare-box">
+          <div class="t" id="cmpSubLabel">今日 vs 昨日</div>
+          <div class="v" id="cmpMainVal">$0</div>
+          <div class="d" id="cmpDeltaText">與前期持平 (0%)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-weight:800; margin-bottom:8px;">分類佔比圓餅圖</div>
+        <canvas id="pieChart" class="chart-canvas" width="520" height="220"></canvas>
+        <div id="pieLegend" class="legend-list"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-weight:800;" id="lineChartTitle">近 14 日走勢曲線圖</span>
+          <span class="hint" id="lineChartSub">依所選粒度彙整</span>
+        </div>
+        <canvas id="lineChart" class="chart-canvas" width="520" height="220"></canvas>
+        <div id="lineLegend" class="legend-list"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span style="font-weight:800;">📅 行事曆反查記帳</span>
+          <button class="btn sm" id="btnRefreshCalEvents">重新讀取</button>
+        </div>
+        <div class="hint" id="v28CalStatus">依基準日期讀取共用子日曆行程。</div>
+        <div class="v28-cal-event-list" id="v28CalEventList"></div>
+      </div>
+    </section>
+
+    <section id="view-caltodo" class="view">
+      <div class="card" id="calTodoDisplayCard" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-weight:900; font-size:15px;">📅 Google 行事曆與待辦（共用子日曆）</span>
+          <button class="btn sm" id="btnV33ReloadCal">重新讀取</button>
+        </div>
+        <div class="row-2">
+          <input id="v33CalViewDate" type="date" />
+          <button class="btn sm primary" id="btnV33JumpCalHome" style="background:#2563eb; border-color:#2563eb;">＋ 回首頁新增</button>
+        </div>
+        <div class="v37-cal-toolbar">
+          <div class="v37-view-seg" id="v37CalViewSeg">
+            <button class="v37-view-btn active" type="button" data-cview="week">按週顯示</button>
+            <button class="v37-view-btn" type="button" data-cview="month">按月顯示</button>
+          </div>
+          <div style="display:flex; gap:4px;">
+            <button class="btn sm" type="button" id="v37CalPrev">‹</button>
+            <button class="btn sm" type="button" id="v37CalToday">今天</button>
+            <button class="btn sm" type="button" id="v37CalNext">›</button>
+          </div>
+        </div>
+        <div class="hint" id="v33CalPageStatus">選擇日期查看行程；按週顯示會帶出時間。</div>
+        <div class="v37-cal-grid" id="v37CalGrid"></div>
+        <div class="v28-cal-event-list" id="v33CalPageList"></div>
+        <div class="v37-upcoming-strip">
+          <div class="v37-upcoming-head">
+            <span>📌 待辦事項清單</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="hint" id="v37UpcomingCount">0 項</span>
+              <button class="btn sm" type="button" id="btnClearDoneTasks">清除已完成</button>
+            </div>
+          </div>
+          <div class="v37-upcoming-chips" id="v37UpcomingChips"></div>
+        </div>
+        <div class="v29-memo-list" id="calTodoListBox"></div>
+      </div>
+    </section>
+
+    <section id="view-pet" class="view">
+      <div class="card" style="text-align:center;">
+        <div class="pet-系-tabs" id="petSeriesTabs">
+          <button class="pet-系-tab active" data-series="healing">🏡 工作室療癒系</button>
+          <button class="pet-系-tab" data-series="taiwan">🏔️ 台味/山海系</button>
+          <button class="pet-系-tab" data-series="myth">🐉 奇幻/神話系</button>
+        </div>
+        <div class="cat-variant-bar" id="catVariantBar"></div>
+        <div style="display:flex; justify-content:center; margin-bottom:8px;">
+          <div class="pet-avatar" id="petAvatarBig" style="width:156px; height:136px; border-radius:28px;"></div>
+        </div>
+        <div style="display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap;">
+          <span style="font-size:20px; font-weight:900;" id="petBigTitle">Lv.1 三花貓</span>
+          <span class="stage-pill" id="petStageBadge">幼年期</span>
+          <span class="badge" id="streakBadge">🔥 連續 0 天</span>
+        </div>
+        <div class="stage-bar" id="stageDisplayBar" title="點擊已解鎖階段可切換顯示外觀"></div>
+        <div style="display:flex; justify-content:center; gap:6px; max-width:340px; margin:6px auto 2px;">
+          <input id="petCustomNameInput" placeholder="幫目前夥伴取名（例：麻糬、阿龍）" style="flex:1; min-width:0; padding:6px 10px; font-size:12px;" />
+          <button class="btn sm" id="btnSavePetName">改名</button>
+        </div>
+        <div class="xp-bar"><div class="xp-fill" id="xpFill" style="width:0%"></div></div>
+        <div class="pet-sub"><span id="xpText">EXP 0 / 100</span><span id="coinText">🪙 0 幣</span></div>
+        <div class="hint" id="petStageHint">1級幼年期 → 3級成長期 → 7級成熟期 → 13級完全體 → 20級滿級究極體</div>
+        <div class="row-2" style="margin-top:10px;">
+          <button class="btn primary" id="btnFeedPet">🐟 餵罐罐（花 20 幣 +35 EXP）</button>
+          <button class="btn" id="btnPetTalk">🐾 摸摸夥伴</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-weight:800;">💞 任務中心 &amp; 鼓勵成就</span>
+          <button class="btn sm" id="btnUseMakeup">🎫 使用補記券 (<span id="makeupCount">2</span>)</button>
+        </div>
+        <div class="hint" style="margin-bottom:8px;">
+          省下成就累計：<strong id="savedTotalText" style="color:#15803d;">$0</strong>（<span id="savedCountText">0</span> 次）
+        </div>
+        <div class="task-cat-tabs" id="taskCatTabs">
+          <button type="button" class="task-cat-tab active" data-tcat="coop">💞 雙人</button>
+          <button type="button" class="task-cat-tab" data-tcat="daily">☀️ 按日</button>
+          <button type="button" class="task-cat-tab" data-tcat="weekly">📆 按週</button>
+          <button type="button" class="task-cat-tab" data-tcat="monthly">🗓️ 按月</button>
+          <button type="button" class="task-cat-tab" data-tcat="special">✨ 特殊</button>
+        </div>
+        <div class="task-reply-banner" id="taskReplyBanner">夥伴狀態：今天記一筆就能推進任務進度喔！</div>
+        <div class="v16-task-list" id="v16TaskList"></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:10px 0 4px;">
+          <span style="font-weight:800; font-size:13px;">🏆 里程碑（超支不扣等）</span>
+          <span class="hint" id="msPageInfo">第 1 / 1 頁</span>
+        </div>
+        <div class="v16-milestone-grid" id="v16MilestoneGrid"></div>
+        <div class="shop-pager" id="msPager">
+          <button class="btn sm" type="button" id="btnMsPrev">‹ 上一頁</button>
+          <span class="hint" id="msCountHint">共 0 項</span>
+          <button class="btn sm" type="button" id="btnMsNext">下一頁 ›</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-weight:800;">裝飾配件 · 玩具 · 專屬窩解鎖（可疊加配戴）</span>
+          <span class="hint" id="shopPageInfo">第 1 / 1 頁</span>
+        </div>
+        <div class="shop-tabs" id="shopTabs">
+          <button class="shop-tab active" data-st="all">全部</button>
+          <button class="shop-tab" data-st="shared">共用</button>
+          <button class="shop-tab" data-st="exclusive">專屬</button>
+          <button class="shop-tab" data-st="nest">窩與景</button>
+        </div>
+        <div class="shop-grid" id="shopGrid"></div>
+        <div class="shop-pager">
+          <button class="btn sm" type="button" id="btnShopPrev">‹ 上一頁</button>
+          <span class="hint" id="shopCountHint"></span>
+          <button class="btn sm" type="button" id="btnShopNext">下一頁 ›</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-sync" class="view">
+      <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="font-weight:800;">Google Apps Script 雙人共用雲端同步</div>
+        <input id="gasUrlInput" placeholder="貼上 GAS Web App 部署網址 (https://script.google.com/macros/s/.../exec)" />
+        <input id="calendarIdInput" placeholder="共用子日曆 ID（選填，留空則用 GAS 指令碼屬性 CALENDAR_ID）" />
+        <div style="display:flex; gap:6px;">
+          <input id="sharedKeyInput" type="password" placeholder="共用暗號 / 同步金鑰（與 GAS SHARED_KEY 一致）" style="flex:1; min-width:0;" />
+          <button class="btn sm" type="button" id="btnToggleKeyVis">顯示</button>
+        </div>
+        <div class="row-2">
+          <button class="btn primary" id="btnSaveSync">儲存設定</button>
+          <button class="btn" id="btnPullCloud">立即拉取雲端</button>
+        </div>
+        <div class="row-2">
+          <button class="btn" id="btnExportCsv">匯出 CSV</button>
+          <button class="btn" id="btnExportJson">匯出 JSON</button>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:800;">📖 GAS 設定與雙人同步教學</div>
+        <div class="hint">
+          <b>1. 建立共用子日曆：</b>於 Google 日曆左側「其他日曆 ＋ → 新增日曆」建立共用子日曆，複製「日曆 ID」，並共用給另一半（保持未公開）。<br/>
+          <b>2. 建立試算表與 Apps Script：</b>開新 Google 試算表 →「擴充功能 → Apps Script」→ 貼上下方範本並儲存；若要同步待辦，左側「服務 ＋」加入 <b>Tasks API</b>。<br/>
+          <b>3. 設定指令碼屬性：</b>在 Apps Script「專案設定 → 指令碼屬性」新增 <code>SHARED_KEY</code>（24 碼以上隨機暗號）、<code>CALENDAR_ID</code>、<code>ALLOWED_ACTORS</code>（<code>husband,wife</code>）。<br/>
+          <b>4. 部署網頁應用程式：</b>「部署 → 新增部署作業」→ 網頁應用程式 → 執行身分「我」、存取權限「所有人」→ 完成授權並複製 <code>/exec</code> 網址。<br/>
+          <b>5. 自動彙總：</b>可在「觸發條件」設定 <code>dailyCalendarSummary</code> 每日晚上自動寫入消費彙總；日後改 GAS 需以「管理部署作業 → 編輯 → 新版本」重部。
+        </div>
+        <pre class="codebox" id="gasTemplateBox"></pre>
+        <button class="btn sm" type="button" id="btnCopyGas">複製 GAS 範本</button>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:800;">📒 帳簿名稱設定（預設名可更改）</div>
+        <div class="row-2">
+          <input id="ledgerNameShared" placeholder="帳簿 1 名稱" />
+          <input id="ledgerNameStudio" placeholder="帳簿 2 名稱" />
+        </div>
+        <div class="row-2">
+          <input id="ledgerNameHusband" placeholder="帳簿 3 名稱" />
+          <input id="ledgerNameWife" placeholder="帳簿 4 名稱" />
+        </div>
+        <button class="btn sm primary" type="button" id="btnSaveLedgerNames">儲存帳簿名稱</button>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:800;">🏷️ 記帳項目類別管理（可新增 / 編輯 / 刪除）</div>
+        <select id="catMgrLedgerSelect" aria-label="選擇要管理的帳簿"></select>
+        <div style="display:flex; gap:6px;">
+          <input id="newCatInput" placeholder="輸入新類別名稱（例：寵醫、露營）" style="flex:1; min-width:0;" />
+          <button class="btn sm primary" type="button" id="btnAddCategory">＋ 新增類別</button>
+        </div>
+        <div id="catMgrList" class="alias-list"></div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:800;">本地語音別名學習表</div>
+        <div class="row-2">
+          <input id="newAliasWord" placeholder="關鍵字（例：拿鐵）" />
+          <input id="newAliasCat" placeholder="分類（例：咖啡飲料）" />
+        </div>
+        <button class="btn sm primary" id="btnAddAlias">新增/更新別名</button>
+        <div id="aliasList" class="alias-list"></div>
+      </div>
+    </section>
+
+    <section id="view-help" class="view">
+      <div class="card" style="display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:900; font-size:16px;">📖 喵喵記帳PLUS — 使用說明</div>
+        <div class="hint">快速了解各頁面與主要功能。</div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">1. 頂部快捷列與選單</div>
+        <div class="hint">
+          • <b>☰ 喵喵記帳PLUS</b>：開啟側邊功能選單。<br/>
+          • <b>帳簿選單</b>：切換 4 本獨立帳簿。<br/>
+          • <b>🏠 首頁 / 🐾 夥伴</b>：快速返回記帳或前往夥伴頁。<br/>
+          • <b>同步</b>：顯示待同步筆數並立即同步雲端。
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">2. 記帳輸入</div>
+        <div class="hint">
+          • <b>數字鍵</b>：支援快速加減、清空與撤銷上筆。<br/>
+          • <b>語音 / 手寫</b>：支援語音辨識、原生手寫與全螢幕塗鴉。<br/>
+          • <b>工具列</b>：可設定日期、支付方式、別名、找零與省下金額。
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">3. 統計與明細</div>
+        <div class="hint">
+          • 支援日、週、月、年切換與支出／收入分析。<br/>
+          • 提供對應明細、前期比較、圓餅圖與走勢曲線。
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">4. 行事曆與待辦</div>
+        <div class="hint">
+          • 支援文字、語音與手寫新增行程及待辦。<br/>
+          • 可切換週／月檢視，支援勾選完成、編輯與刪除。
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">5. 喵窩與夥伴</div>
+        <div class="hint">
+          • 收錄三大系別夥伴，升級後可逐步解鎖新階段與外觀。<br/>
+          • 可餵食、互動、改名及自由切換已解鎖階段。<br/>
+          • 商店配件、玩具、背景與窩支援疊加穿戴。<br/>
+          • 任務與里程碑會依進度更新，達標可領取獎勵。
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-weight:800; font-size:14px;">6. 設定與雲端同步</div>
+        <div class="hint">
+          • 可自訂帳簿名稱、管理記帳類別與語音別名。<br/>
+          • 支援 CSV／JSON 匯出與 Google Apps Script 同步。
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="hw-overlay" id="hwOverlay">
+  <div class="hw-top">
+    <button class="btn sm" id="btnHwClose">✕ 收合</button>
+    <div style="display:flex; gap:6px;">
+      <button class="btn sm" id="btnHwUndo">↶ 撤銷</button>
+      <button class="btn sm" id="btnHwClear">清空</button>
+      <button class="btn sm primary" id="btnHwDone">✅ 完成帶入</button>
+    </div>
+  </div>
+  <div class="hw-cand-bar" id="hwCandBar"></div>
+  <div class="hw-zones">
+    <div class="hw-zone"><span class="hw-zone-tag">品項區（寫完可點上方候選詞）</span><div class="hw-guide-line"></div><canvas id="hwItemCanvas" class="hw-canvas"></canvas></div>
+    <div class="hw-zone amt-zone"><span class="hw-zone-tag">金額區（可配合下方快鍵）</span><canvas id="hwAmtCanvas" class="hw-canvas"></canvas></div>
+  </div>
+  <div class="hw-bottom">
+    <div class="hw-preview"><span id="hwPreviewItem">品項：未輸入</span><strong id="hwPreviewAmt" style="color:#fbbf24;">$0</strong></div>
+    <div class="hw-mini-keys" id="hwMiniKeys">
+      <button class="hw-mkey" data-hk="100">+100</button><button class="hw-mkey" data-hk="50">+50</button><button class="hw-mkey" data-hk="00">00</button>
+      <button class="hw-mkey" data-hk="back">⌫</button><button class="hw-mkey" data-hk="clear">歸零</button><button class="hw-mkey" data-hk="parse">重辨識</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="editModalBackdrop">
+  <div class="modal-card">
+    <div style="font-weight:900; font-size:15px;" id="editModalTitle">編輯項目</div>
+    <input id="editItemTitle" placeholder="標題" />
+    <div id="editTodoExtraFields" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="row-2">
+        <input id="editItemDate" type="date" />
+        <input id="editItemTime" type="time" />
+      </div>
+      <select id="editItemCat">
+        <option value="memo">📝 一般待辦</option>
+        <option value="shopping">🛒 採購補貨</option>
+        <option value="settle">💸 待結算</option>
+        <option value="reminder">🔔 固定帳單</option>
+        <option value="event">📌 一般行程</option>
+      </select>
+      <input id="editItemNote" placeholder="備註（選填）" />
+    </div>
+    <div class="row-2">
+      <button class="btn" type="button" id="btnCancelEdit">取消</button>
+      <button class="btn primary" type="button" id="btnConfirmEdit">儲存修改</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "miaomiao_ledger_v41";
+  const GAS_TEMPLATE = `function getConfig_() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    sharedKey: props.getProperty('SHARED_KEY') || '',
+    calendarId: props.getProperty('CALENDAR_ID') || '',
+    allowedActors: (props.getProperty('ALLOWED_ACTORS') || 'husband,wife').split(',').map(s => s.trim()).filter(Boolean)
+  };
+}
+function timingSafeEqual_(a, b) {
+  a = String(a || ''); b = String(b || '');
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}
+function getTargetCalendar_(cfg) {
+  return cfg.calendarId ? CalendarApp.getCalendarById(cfg.calendarId) : CalendarApp.getDefaultCalendar();
+}
+function jsonOut_(obj, cb) {
+  const s = JSON.stringify(obj);
+  if (cb && /^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(cb)) {
+    return ContentService.createTextOutput(cb + '(' + s + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  }
+  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+}
+function doGet(e) {
+  const cfg = getConfig_();
+  const cb = e && e.parameter ? e.parameter.callback : '';
+  if (!cfg.sharedKey || !timingSafeEqual_((e && e.parameter && e.parameter.key) || '', cfg.sharedKey)) {
+    return jsonOut_({ ok: false, error: 'invalid key' }, cb);
+  }
+  const action = (e && e.parameter && e.parameter.action) || 'sync';
+  if (action === 'cal_events') {
+    const dateStr = String((e && e.parameter && e.parameter.date) || '').slice(0, 10);
+    const cal = getTargetCalendar_(cfg);
+    const events = cal.getEvents(new Date(dateStr + 'T00:00:00'), new Date(dateStr + 'T23:59:59')).map(ev => ({
+      title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent()
+    }));
+    return jsonOut_({ ok: true, events }, cb);
+  }
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows.shift() || [];
+  const items = rows.map(r => Object.fromEntries(headers.map((h, i) => [h, r[i]])));
+  return jsonOut_({ ok: true, items }, cb);
+}
+function doPost(e) {
+  const cfg = getConfig_();
+  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  if (!cfg.sharedKey || !timingSafeEqual_((body.key || ''), cfg.sharedKey)) {
+    return jsonOut_({ ok: false, error: 'invalid key' });
+  }
+  const lock = LockService.getScriptLock();
+  lock.waitLock(5000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (body.action === 'add_calendar_event' && body.event) {
+      const cal = getTargetCalendar_(cfg);
+      const ev = body.event;
+      if (ev.allDay || !ev.time) cal.createAllDayEvent(ev.title, new Date(ev.date + 'T00:00:00'), { description: ev.description || '' });
+      else {
+        const start = new Date(ev.date + 'T' + String(ev.time).slice(0, 5) + ':00');
+        const created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
+        if (ev.kind === 'reminder') created.addPopupReminder(60);
+      }
+      return jsonOut_({ ok: true });
+    }
+    if (body.action === 'add_task' && body.task && typeof Tasks !== 'undefined') {
+      Tasks.Tasks.insert({ title: String(body.task.title || '') }, '@default');
+      return jsonOut_({ ok: true });
+    }
+    const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
+    const headers = ['tx_id','ledger_id','type','amount','category','payment','note','actor','created_at','updated_at','deleted'];
+    if (sheet.getLastRow() === 0) sheet.appendRow(headers);
+    const data = sheet.getDataRange().getValues();
+    const map = new Map();
+    for (let i = 1; i < data.length; i++) map.set(String(data[i][0]), i + 1);
+    (body.transactions || []).forEach(t => {
+      const row = headers.map(h => t[h] ?? '');
+      const idx = map.get(String(t.tx_id));
+      if (idx) sheet.getRange(idx, 1, 1, headers.length).setValues([row]);
+      else sheet.appendRow(row);
+    });
+    return jsonOut_({ ok: true });
+  } finally {
+    lock.releaseLock();
+  }
+}
+function dailyCalendarSummary() {
+  const cfg = getConfig_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('transactions');
+  if (!sheet || sheet.getLastRow() < 2) return;
+  const rows = sheet.getDataRange().getValues();
+  const headers = rows.shift();
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const txs = rows.map(r => Object.fromEntries(headers.map((h, i) => [h, r[i]])))
+    .filter(t => String(t.created_at || '').slice(0, 10) === today && String(t.deleted) !== 'true' && t.type === 'expense');
+  if (!txs.length) return;
+  const total = txs.reduce((s, t) => s + Number(t.amount || 0), 0);
+  getTargetCalendar_(cfg).createAllDayEvent('💰 ' + today.slice(5) + ' 支出 $' + total, new Date(today + 'T00:00:00'));
+}`;
+
+  const LEDGER_CATEGORIES = {
+    shared: ["餐飲", "咖啡飲料", "交通", "住家水電", "居家修繕", "服飾鞋包", "個人清潔保養", "醫療保健", "育樂休閒", "交際人情", "毛孩用品", "其他"],
+    studio: ["凝膠與耗材", "工具與設備", "店租水電", "行銷贈品", "進修課程", "稅務規費", "餐飲", "其他"],
+    personal_husband: ["餐飲", "咖啡飲料", "交通", "服飾鞋包", "訂閱數位", "理財稅費", "醫療保健", "其他"],
+    personal_wife: ["餐飲", "咖啡飲料", "交通", "服飾鞋包", "美妝保養", "進修課程", "醫療保健", "其他"]
+  };
+  const DEFAULT_ALIASES = {
+    "拿鐵": "咖啡飲料", "美式": "咖啡飲料", "手搖": "咖啡飲料", "便當": "餐飲",
+    "貓砂": "毛孩用品", "罐頭": "毛孩用品", "底膠": "凝膠與耗材", "封層": "凝膠與耗材"
+  };
+
+  const PET_SPECIES = {
+    calico:  { name: "三花貓",   icon: "🎨", series: "healing", silhouette: "cat",      cost: 0,   base: "#fff7ed", p1: "#ea580c", p2: "#1e293b" },
+    white:   { name: "白貓",     icon: "🤍", series: "healing", silhouette: "cat",      cost: 0,   base: "#ffffff", p1: "#bae6fd", p2: "#64748b" },
+    black:   { name: "黑貓",     icon: "🖤", series: "healing", silhouette: "cat",      cost: 0,   base: "#1e293b", p1: "#7c3aed", p2: "#facc15" },
+    tabby:   { name: "虎斑貓",   icon: "🤎", series: "healing", silhouette: "cat",      cost: 0,   base: "#d6b89c", p1: "#7c5838", p2: "#5c3d24" },
+    husky:   { name: "哈士奇",   icon: "🐺", series: "healing", silhouette: "dog",      cost: 220, base: "#64748b", p1: "#f8fafc", p2: "#0f172a" },
+    capybara:{ name: "水豚",     icon: "🫧", series: "healing", silhouette: "capybara", cost: 160, base: "#b48a64", p1: "#7c5838", p2: "#451a03" },
+    shiba:   { name: "柴犬",     icon: "🦊", series: "healing", silhouette: "dog",      cost: 200, base: "#ea8c38", p1: "#fff7ed", p2: "#c2410c" },
+    bsh:     { name: "英短",     icon: "🩶", series: "healing", silhouette: "cat",      cost: 150, base: "#94a3b8", p1: "#cbd5e1", p2: "#475569" },
+    leopard: { name: "石虎",     icon: "🐆", series: "taiwan",  silhouette: "beast",    cost: 180, base: "#e7b97a", p1: "#451a03", p2: "#fef3c7" },
+    bear:    { name: "台灣黑熊", icon: "🐻", series: "taiwan",  silhouette: "bear",     cost: 260, base: "#1e293b", p1: "#f8fafc", p2: "#0f172a" },
+    deer:    { name: "梅花鹿",   icon: "🦌", series: "taiwan",  silhouette: "deer",     cost: 240, base: "#c98a5b", p1: "#fff7ed", p2: "#7c2d12" },
+    pangolin:{ name: "穿山甲",   icon: "🦔", series: "taiwan",  silhouette: "pangolin", cost: 230, base: "#8b6f5c", p1: "#574337", p2: "#d6c7b2" },
+    dragon:  { name: "中國龍",   icon: "🐉", series: "myth",    silhouette: "dragon",   cost: 360, base: "#dc2626", p1: "#facc15", p2: "#16a34a" },
+    rabbit:  { name: "玉兔",     icon: "🐇", series: "myth",    silhouette: "rabbit",   cost: 210, base: "#f8fafc", p1: "#fbcfe8", p2: "#bae6fd" },
+    phoenix: { name: "鳳凰",     icon: "🔥", series: "myth",    silhouette: "phoenix",  cost: 340, base: "#f97316", p1: "#facc15", p2: "#e11d48" },
+    fox:     { name: "狐仙",     icon: "🏮", series: "myth",    silhouette: "fox",      cost: 300, base: "#fff1f2", p1: "#fb7185", p2: "#f59e0b" }
+  };
+
+  const STAGE_LEVELS = [1, 3, 7, 13, 20];
+  const STAGE_META = {
+    1:  { label: "幼年期",     scale: 0.84 },
+    3:  { label: "成長期",     scale: 0.92 },
+    7:  { label: "成熟期",     scale: 1.00 },
+    13: { label: "完全體",     scale: 1.06 },
+    20: { label: "究極體滿級", scale: 1.12 }
+  };
+
+  const SHOP_ITEMS = [
+    { id: "acc_bell",       name: "🔔 鈴鐺項圈",     cost: 0,   slot: "acc",       owner: null,      group: "shared" },
+    { id: "acc_crown",      name: "👑 小皇冠",       cost: 80,  slot: "acc",       owner: null,      group: "shared" },
+    { id: "acc_scarf",      name: "🧣 針織圍巾",     cost: 60,  slot: "acc",       owner: null,      group: "shared" },
+    { id: "toy_feather",    name: "🪶 逗貓棒",       cost: 50,  slot: "toy",       owner: null,      group: "shared" },
+    { id: "toy_ball",       name: "🧶 毛線球",       cost: 70,  slot: "toy",       owner: null,      group: "shared" },
+    { id: "bed_felt",       name: "🏠 羊毛窩",       cost: 100, slot: "bed",       owner: null,      group: "nest" },
+    { id: "bed_igloo",      name: "⛺ 太空艙窩",     cost: 150, slot: "bed",       owner: null,      group: "nest" },
+    { id: "bg_room",        name: "☀️ 陽光窗台",     cost: 120, slot: "bg",        owner: null,      group: "nest" },
+    { id: "ex_calico_apron",name: "🧡 三花圍裙",     cost: 90,  slot: "exclusive", owner: "calico",  group: "exclusive" },
+    { id: "ex_white_halo",  name: "🤍 天使光圈",     cost: 90,  slot: "exclusive", owner: "white",   group: "exclusive" },
+    { id: "ex_black_cape",  name: "🦇 暗夜披風",     cost: 90,  slot: "exclusive", owner: "black",   group: "exclusive" },
+    { id: "ex_tabby_goggle",name: "🥽 探險護目鏡",   cost: 90,  slot: "exclusive", owner: "tabby",   group: "exclusive" },
+    { id: "ex_husky_goggle",name: "❄️ 極地防風鏡",   cost: 120, slot: "exclusive", owner: "husky",   group: "exclusive" },
+    { id: "nest_husky",     name: "🏔️ 雪地帳篷窩",   cost: 170, slot: "bed",       owner: "husky",   group: "nest" },
+    { id: "ex_capy_yuzu",   name: "🍋 柚子頭頂",     cost: 90,  slot: "exclusive", owner: "capybara",group: "exclusive" },
+    { id: "nest_capy",      name: "♨️ 溫泉木桶窩",   cost: 150, slot: "bed",       owner: "capybara",group: "nest" },
+    { id: "ex_shiba_bow",   name: "🎀 唐草領巾",     cost: 110, slot: "exclusive", owner: "shiba",   group: "exclusive" },
+    { id: "nest_shiba",     name: "🏡 檜木犬舍",     cost: 160, slot: "bed",       owner: "shiba",   group: "nest" },
+    { id: "ex_bsh_tea",     name: "🍵 下午茶杯墊",   cost: 90,  slot: "exclusive", owner: "bsh",     group: "exclusive" },
+    { id: "nest_bsh",       name: "🛋️ 絨布沙發窩",   cost: 140, slot: "bed",       owner: "bsh",     group: "nest" },
+    { id: "ex_leopard_camo",name: "🌿 山林護目鏡",   cost: 110, slot: "exclusive", owner: "leopard", group: "exclusive" },
+    { id: "nest_leopard",   name: "🪵 樹洞苔蘚窩",   cost: 160, slot: "bed",       owner: "leopard", group: "nest" },
+    { id: "ex_bear_v",      name: "🌙 月牙徽章",     cost: 130, slot: "exclusive", owner: "bear",    group: "exclusive" },
+    { id: "nest_bear",      name: "🌲 高山樹屋窩",   cost: 190, slot: "bed",       owner: "bear",    group: "nest" },
+    { id: "ex_deer_leaf",   name: "🍃 森林花環",     cost: 120, slot: "exclusive", owner: "deer",    group: "exclusive" },
+    { id: "nest_deer",      name: "🌾 草原秘境窩",   cost: 180, slot: "bed",       owner: "deer",    group: "nest" },
+    { id: "ex_pang_scale",  name: "🛡️ 岩甲護符",     cost: 120, slot: "exclusive", owner: "pangolin",group: "exclusive" },
+    { id: "nest_pang",      name: "🪨 暖石洞穴窩",   cost: 170, slot: "bed",       owner: "pangolin",group: "nest" },
+    { id: "ex_dragon_pearl",name: "🔮 避水寶珠",     cost: 200, slot: "exclusive", owner: "dragon",  group: "exclusive" },
+    { id: "nest_dragon",    name: "☁️ 祥雲龍床",     cost: 260, slot: "bed",       owner: "dragon",  group: "nest" },
+    { id: "ex_rabbit_pestle",name: "🍡 玉杵金鈴",    cost: 120, slot: "exclusive", owner: "rabbit",  group: "exclusive" },
+    { id: "nest_rabbit",    name: "🌙 廣寒玉盤窩",   cost: 180, slot: "bed",       owner: "rabbit",  group: "nest" },
+    { id: "ex_phoenix_plume",name: "✨ 涅槃尾羽",    cost: 190, slot: "exclusive", owner: "phoenix", group: "exclusive" },
+    { id: "nest_phoenix",   name: "🔥 梧桐金巢窩",   cost: 250, slot: "bed",       owner: "phoenix", group: "nest" },
+    { id: "ex_fox_fan",     name: "🪭 九尾扇飾",     cost: 180, slot: "exclusive", owner: "fox",     group: "exclusive" },
+    { id: "nest_fox",       name: "⛩️ 鳥居御守窩",   cost: 240, slot: "bed",       owner: "fox",     group: "nest" }
+  ];
+
+  const MILESTONES = [
+    // 累計筆數 (10)
+    { id: "tx_1",    label: "第一桶金",   req: "累計 1 筆",     check: c => c.totalTx >= 1, reward: 10 },
+    { id: "tx_5",    label: "記帳暖身",   req: "累計 5 筆",     check: c => c.totalTx >= 5, reward: 15 },
+    { id: "tx_10",   label: "初試啼聲",   req: "累計 10 筆",    check: c => c.totalTx >= 10, reward: 20 },
+    { id: "tx_25",   label: "穩定開局",   req: "累計 25 筆",    check: c => c.totalTx >= 25, reward: 35 },
+    { id: "tx_50",   label: "記帳達人",   req: "累計 50 筆",    check: c => c.totalTx >= 50, reward: 50 },
+    { id: "tx_100",  label: "帳務大師",   req: "累計 100 筆",   check: c => c.totalTx >= 100, reward: 100 },
+    { id: "tx_200",  label: "雙百紀錄",   req: "累計 200 筆",   check: c => c.totalTx >= 200, reward: 150 },
+    { id: "tx_300",  label: "傳奇記帳王", req: "累計 300 筆",   check: c => c.totalTx >= 300, reward: 200 },
+    { id: "tx_500",  label: "五百神帳",   req: "累計 500 筆",   check: c => c.totalTx >= 500, reward: 300 },
+    { id: "tx_1000", label: "千筆傳說",   req: "累計 1000 筆",  check: c => c.totalTx >= 1000, reward: 500 },
+    // 連續天數 (8)
+    { id: "st_2",    label: "隔日再戰",   req: "連續 2 天",     check: c => c.streak >= 2, reward: 15 },
+    { id: "st_3",    label: "三日習慣",   req: "連續 3 天",     check: c => c.streak >= 3, reward: 25 },
+    { id: "st_7",    label: "一週達標",   req: "連續 7 天",     check: c => c.streak >= 7, reward: 60 },
+    { id: "st_14",   label: "雙週堅持",   req: "連續 14 天",    check: c => c.streak >= 14, reward: 100 },
+    { id: "st_21",   label: "習慣養成",   req: "連續 21 天",    check: c => c.streak >= 21, reward: 140 },
+    { id: "st_30",   label: "月度滿勤",   req: "連續 30 天",    check: c => c.streak >= 30, reward: 180 },
+    { id: "st_60",   label: "雙月鐵人",   req: "連續 60 天",    check: c => c.streak >= 60, reward: 260 },
+    { id: "st_100",  label: "百日不敗",   req: "連續 100 天",   check: c => c.streak >= 100, reward: 400 },
+    // 省錢成就 (8)
+    { id: "sv_1",    label: "省錢首發",   req: "省下 1 次",     check: c => c.savedCount >= 1, reward: 15 },
+    { id: "sv_3",    label: "省錢高手",   req: "省下 3 次",     check: c => c.savedCount >= 3, reward: 40 },
+    { id: "sv_10",   label: "節流小能手", req: "省下 10 次",    check: c => c.savedCount >= 10, reward: 80 },
+    { id: "sv_15",   label: "精算達人",   req: "省下 15 次",    check: c => c.savedCount >= 15, reward: 120 },
+    { id: "sv_30",   label: "儲蓄大師",   req: "省下 30 次",    check: c => c.savedCount >= 30, reward: 200 },
+    { id: "sv_amt500",  label: "省下五百", req: "累計省 $500",  check: (c, s) => Number(s?.encourage?.savedTotal || 0) >= 500, reward: 40 },
+    { id: "sv_amt2000", label: "省下兩千", req: "累計省 $2000", check: (c, s) => Number(s?.encourage?.savedTotal || 0) >= 2000, reward: 100 },
+    { id: "sv_amt5000", label: "省下五千", req: "累計省 $5000", check: (c, s) => Number(s?.encourage?.savedTotal || 0) >= 5000, reward: 220 },
+    // 當月活躍 (6)
+    { id: "mo_d3",   label: "月度起步",   req: "本月滿 3 天",   check: c => c.monthDays >= 3, reward: 20 },
+    { id: "mo_d10",  label: "穩定出勤",   req: "本月滿 10 天",  check: c => c.monthDays >= 10, reward: 45 },
+    { id: "mo_d20",  label: "全勤準達人", req: "本月滿 20 天",  check: c => c.monthDays >= 20, reward: 90 },
+    { id: "mo_d28",  label: "月度滿貫",   req: "本月滿 28 天",  check: c => c.monthDays >= 28, reward: 160 },
+    { id: "mo_t30",  label: "月記三十",   req: "本月達 30 筆",  check: c => c.monthTotal >= 30, reward: 50 },
+    { id: "mo_t80",  label: "月記八十",   req: "本月達 80 筆",  check: c => c.monthTotal >= 80, reward: 120 },
+    // 夥伴收藏與等級 (8)
+    { id: "pet_5",   label: "喵窩大家庭", req: "解鎖 5 夥伴",   check: (c, s) => (s?.pet?.unlockedPets?.length || 0) >= 5, reward: 70 },
+    { id: "pet_8",   label: "人氣飼育員", req: "解鎖 8 夥伴",   check: (c, s) => (s?.pet?.unlockedPets?.length || 0) >= 8, reward: 120 },
+    { id: "pet_12",  label: "萬獸圖鑑",   req: "解鎖 12 夥伴",  check: (c, s) => (s?.pet?.unlockedPets?.length || 0) >= 12, reward: 200 },
+    { id: "pet_16",  label: "全夥伴制霸", req: "解鎖 16 夥伴",  check: (c, s) => (s?.pet?.unlockedPets?.length || 0) >= 16, reward: 350 },
+    { id: "shop_5",  label: "穿搭新手",   req: "擁有 5 件道具", check: (c, s) => (s?.pet?.unlocked?.length || 0) >= 5, reward: 40 },
+    { id: "shop_12", label: "造型設計師", req: "擁有 12 件道具",check: (c, s) => (s?.pet?.unlocked?.length || 0) >= 12, reward: 100 },
+    { id: "lv_7",    label: "成熟期達成", req: "夥伴達 7 級",   check: (c, s) => Math.max(...Object.values(s?.pet?.perCat || {}).map(p => Math.floor(Number(p?.xp || 0) / 100) + 1), 1) >= 7, reward: 60 },
+    { id: "lv_13",   label: "完全體覺醒", req: "夥伴達 13 級",  check: (c, s) => Math.max(...Object.values(s?.pet?.perCat || {}).map(p => Math.floor(Number(p?.xp || 0) / 100) + 1), 1) >= 13, reward: 120 },
+    // 互動與雙人協作 (6)
+    { id: "pat_30",  label: "溫柔鏟屎官", req: "累計摸摸 30 次",check: c => c.petCount >= 30, reward: 30 },
+    { id: "pat_200", label: "雙百摸摸王", req: "累計摸摸 200 次",check: c => c.petCount >= 200, reward: 120 },
+    { id: "pat_500", label: "終極撸寵師", req: "累計摸摸 500 次",check: c => c.petCount >= 500, reward: 250 },
+    { id: "co_wk30", label: "雙人週衝刺", req: "本週合計 30 筆",check: c => c.weekTotal >= 30, reward: 65 },
+    { id: "st_wk10", label: "工作室主力", req: "工作室本週 10 筆",check: c => c.studioWeek >= 10, reward: 70 },
+    { id: "lv_20",   label: "究極體滿級", req: "夥伴達 20 級",  check: (c, s) => Math.max(...Object.values(s?.pet?.perCat || {}).map(p => Math.floor(Number(p?.xp || 0) / 100) + 1), 1) >= 20, reward: 260 }
+  ];
+  const HIDDEN_MILESTONES = [
+    { id: "hid_pat_10",     title: "吸寵成癮",     reward: 35, check: s => Number(s.encourage?.petStats?.petCount || 0) >= 10 },
+    { id: "hid_pat_100",    title: "嚕貓宗師",     reward: 80, check: s => Number(s.encourage?.petStats?.petCount || 0) >= 100 },
+    { id: "hid_pat_300",    title: "呼嚕守護神",   reward: 150, check: s => Number(s.encourage?.petStats?.petCount || 0) >= 300 },
+    { id: "hid_save_5",     title: "忍術大師",     reward: 50, check: (s, c) => c.savedCount >= 5 },
+    { id: "hid_ledgers_3",  title: "帳務分身",     reward: 45, check: (s, c) => c.distinctLedgers >= 3 },
+    { id: "hid_studio_5",   title: "工作室小幫手", reward: 55, check: (s, c) => c.studioWeek >= 5 },
+    { id: "hid_both_week",  title: "神隊友連線",   reward: 65, check: (s, c) => c.bothActive >= 1 && c.weekTotal >= 10 },
+    { id: "hid_alias_12",   title: "詞彙字典",     reward: 40, check: s => Object.keys(s.aliases || {}).length >= 12 },
+    { id: "hid_todo_10",    title: "排程掌控者",   reward: 55, check: s => (s.todos || []).filter(t => t.done).length >= 10 },
+    { id: "hid_coin_1000",  title: "喵幣大富翁",   reward: 120, check: s => Number(s.pet?.coins || 0) >= 1000 }
+  ];
+
+  // 共同摸摸夥伴回應（52 句：含日常療癒＋藏在對話裡的玩法與使用小提示）
+  const COMMON_PET_REPLIES = [
+    "喵～呼嚕呼嚕，今天也要開開心心喔！",
+    "蹭蹭你的手心，感覺能量滿滿！",
+    "記帳有我陪著你，一點都不孤單～",
+    "呼嚕嚕…剛剛好摸到最舒服的地方！",
+    "你今天表現超棒的，給你一個大擁抱！",
+    "耳朵抖了一下，好像聽到金幣叮咚響！",
+    "眯起眼睛享受中，再多摸兩下嘛～",
+    "不管今天花多花少，平安健康最重要！",
+    "尾巴輕輕勾住你的手腕，不想分開～",
+    "喵呜～有你真好，我們一起慢慢變富！",
+    "小小伸了個懶腰，準備迎接明天！",
+    "今天也有好好照顧自己嗎？記得喝水喔！",
+    "輕輕碰一下你的鼻尖，充電 100%！",
+    "摸摸頭好像變聰明了，算帳都變快了！",
+    "趴在你腿上打呼嚕，是最幸福的時刻～",
+    "嘿嘿，你的手心暖暖的，好喜歡！",
+    "偷偷說：你是我最喜歡的鏟屎官！",
+    "不管遇到什麼事，先摸摸我深呼吸一下！",
+    "搖搖尾巴，給你滿滿的好運氣！",
+    "今天省下來的小確幸，我們一起慶祝吧！",
+    "轉個圈圈踩奶中，舒服到快睡著了～",
+    "喵！感應到今天有好事要發生喔！",
+    "把煩惱通通撥走，只留下快樂和金幣！",
+    "陪你一起記帳，是最棒的小日常！",
+    "小聲告訴你：累計摸我滿 100 次會有驚喜喔～",
+    "沒斷連的時候不用急著用補記券，省下來更安心！",
+    "如果真的不小心斷連了，用補記券可以延續原本的連勝天數喔。",
+    "你知道嗎？記帳頁的「智慧找零」輸入找回金額就會自動幫你算花費！",
+    "忍住沒買的東西，點「省下來也算」記下來也能拿金幣跟經驗值喔！",
+    "輸入品項後點「＋記住別名」，下次語音或手寫就會自動幫你選分類～",
+    "在語音模式直接說「撤銷上一筆」，就能快速收回剛剛記錯的帳！",
+    "手寫模式右上角有「全螢幕塗鴉」，上下兩區分開寫更好用！",
+    "帳簿名稱跟記帳類別都可以到「一般設定與雲端」裡面自己改喔！",
+    "商店裡的配件、玩具、窩跟背景都可以「疊加穿戴」，搭出你的專屬風格！",
+    "點擊我頭上的已解鎖階段晶片，可以隨時切回之前喜歡的成長外觀～",
+    "聽說滿 13 級完全體之後，每隻夥伴都會出現獨一無二的裝飾喔！",
+    "傳說練到 20 級究極體，周圍還會出現專屬的獨立特效呢！",
+    "黑貓頭上的神祕黃點，要等到完全體才會悄悄顯現喔～",
+    "側邊欄或任務頁籤如果亮起紅點，代表有獎勵可以領取啦！",
+    "雙人每週一起記帳、或跨 3 個帳簿記帳，都能解鎖隱藏里程碑！",
+    "統計頁的月分析會疊去年同期，年分析會疊去年累計，超適合檢討荷包！",
+    "行事曆切到「按週顯示」，每個事件都會把時間直接帶出來喔！",
+    "記得偶爾點上方「同步」把帳務備份到 Google 試算表喔！",
+    "一般設定裡可以匯出 CSV 或 JSON，定期備份更放心！",
+    "呼嚕嚕…每一筆小小的記錄，都是替未來存下安心。",
+    "今天辛苦了，記得給自己和另一半一個微笑！",
+    "輕輕踩踩你的鍵盤，幫你把好運都敲進帳本裡！",
+    "不管忙碌還是悠閒，我都會在喵窩等你回來～",
+    "你的溫柔我有收到喔，再一起朝下一個里程碑前進吧！",
+    "喵～感覺你離傳奇記帳王又更近一步了！",
+    "今天也把花費照顧得好好地，給你滿分獎勵！",
+    "隨時點上方「🏠 首頁」就能一鍵飛回記帳畫面喔！"
+  ];
+
+  // 不同寵物專屬特殊回應（每種 6 句）
+  const SPECIES_PET_REPLIES = {
+    calico:   [
+      "三花幸運加持，今天招財又順利！",
+      "橙黑白色塊都因為你開心發亮了！",
+      "喵～來工作室找我，我幫你招客人！",
+      "三花護體，今天花錢都超值得！",
+      "偷偷說：美甲工作室的帳務有記滿，本週會有額外驚喜喔～",
+      "三花圍裙穿上去，看起來是不是超專業？"
+    ],
+    white:    [
+      "雪白毛毛軟綿綿，摸完煩惱全消！",
+      "像雲朵一樣飄在你身邊守護你～",
+      "天使光圈偷偷亮了一下喔！",
+      "優雅地眨了眨眼，謝謝你的溫柔～",
+      "每天只要記 1 筆，就能穩穩推進按日任務喔！",
+      "陽光窗台配白毛，看起來像在發光呢～"
+    ],
+    black:    [
+      "黑貓才不是厄運，是專屬招財護衛！",
+      "金色大眼睛緊盯著你的好運氣！",
+      "隱身在影子裡，隨時保護你的荷包～",
+      "神秘的黑貓呼嚕，法力加倍中！",
+      "想看我額頭上的小黃點嗎？升到完全體再告訴你～",
+      "暗夜披風配究極體，氣場是不是超強大？"
+    ],
+    tabby:    [
+      "額頭的 M 字是 Master 記帳大師的印記！",
+      "虎斑條紋抖了抖，今天充滿幹勁！",
+      "小小探險家準備好陪你出任務啦！",
+      "呼嚕聲像小馬達一樣轟隆隆～",
+      "把常見品項記成別名，探險效率會翻倍喔！",
+      "探險護目鏡準備好了，今天要去哪裡記錄生活？"
+    ],
+    husky:    [
+      "嗷嗚～雪橇隊隨時準備出發賺大錢！",
+      "二哈的招牌歪頭殺，可愛度爆表！",
+      "雖然有點傻，但守護你可是認真的！",
+      "吐吐舌頭哈氣中，今天也要超熱血！",
+      "捲捲尾巴搖起來！記得偶爾看看統計圖表喔～",
+      "極地防風鏡戴上，連荷包漏風都看得見！"
+    ],
+    capybara: [
+      "情緒穩定之神在此，什麼都別急～",
+      "頭頂柚子微晃，泡個溫泉放輕鬆吧！",
+      "慢慢來、穩穩記，日子就會很舒服。",
+      "發呆也是一種超棒的充電方式喔！",
+      "超支也不會扣等級，穩住心態慢慢調整就好～",
+      "溫泉木桶窩暖呼呼，一起泡著數金幣吧！"
+    ],
+    shiba:    [
+      "柴柴招牌飛機耳，開心到飛起來！",
+      "忠心耿耿守護你們的小家與工作室！",
+      "尾巴捲成小肉桂捲，搖個不停～",
+      "散步時間到了嗎？先記完帳再出發！",
+      "檜木犬舍超香的，記得常來看看我喔！",
+      "雙人本週都有記帳，就會解鎖神隊友連線！"
+    ],
+    bsh:      [
+      "圓滾滾的英短臉頰，捏一下超療癒！",
+      "英國紳士優雅點頭：今天帳目很漂亮。",
+      "泡杯下午茶，陪你一起慢慢看報表～",
+      "軟乎乎地蜷成一顆灰毛球！",
+      "點「使用補記券」之前會先檢查有沒有斷連，不怕誤按喔！",
+      "絨布沙發窩好舒服，完全不想起來了～"
+    ],
+    leopard:  [
+      "山林精靈石虎悄悄現身，守護好運！",
+      "斑點在陽光下閃閃發光，超帥氣！",
+      "來自台灣的祝福，今天也平安順心！",
+      "輕手輕腳巡視領地，荷包很安全喔！",
+      "跨 3 個不同帳簿記帳，會發現隱藏的小驚喜！",
+      "樹洞苔蘚窩涼爽又安靜，很適合整理帳務～"
+    ],
+    bear:     [
+      "胸前的白色 V 字是勝利的記號！",
+      "厚實的熊抱給你滿滿的安全感！",
+      "在台灣高山上遠眺，今天也是好日子。",
+      "黑熊能量注入，記帳動力滿格！",
+      "連續記帳達標時，里程碑分頁會送出滿滿金幣喔！",
+      "高山樹屋窩視野超好，一眼就能看清收支趨勢！"
+    ],
+    deer:     [
+      "梅花鹿角輕輕點頭，帶來森林祥瑞！",
+      "身上的梅花斑點像星星一樣閃亮～",
+      "溫柔地站在草原邊陪你數金幣！",
+      "清新的森林微風吹過，心情變超好！",
+      "待辦事項勾選完成超過 10 項，聽說有隱藏成就喔！",
+      "草原秘境窩有花香，待在這裡超放鬆～"
+    ],
+    pangolin: [
+      "害羞地捲成小圓球，但對你會敞開喔！",
+      "堅硬的鱗片幫你擋掉所有不開心的事！",
+      "悄悄挖出一個小寶藏送給你～",
+      "暖石洞穴很舒服，一起躲起來休息吧！",
+      "省下來的每一塊錢，累積起來都是大寶藏！",
+      "暖石窩配岩甲護符，防禦力直接拉滿～"
+    ],
+    dragon:   [
+      "祥龍獻瑞！財源滾滾、萬事亨通！",
+      "鱗片閃耀金光，為你招來滿滿貴人！",
+      "騰雲駕霧守護這個家，霸氣又溫柔～",
+      "龍吟一聲：今天的你也很了不起！",
+      "金幣存滿 1000 枚，會解鎖喵幣大富翁隱藏里程碑喔！",
+      "祥雲龍床搭配究極體雙龍珠，霸氣無人能敵！"
+    ],
+    rabbit:   [
+      "月宮玉兔搗藥中，幫你把疲憊搗碎！",
+      "長耳朵動了動，聽見你今天的努力了～",
+      "軟綿綿的白兔跳進你懷裡討摸摸！",
+      "月光灑下來，祝福你心想事成！",
+      "別忘了在「一般設定」把常用詞加進語音別名表喔！",
+      "廣寒玉盤窩圓圓亮亮，晚上記帳特別浪漫～"
+    ],
+    phoenix:  [
+      "鳳凰羽翼展開，好運與靈感一起爆發！",
+      "涅槃之火暖呼呼，把冷意通通趕走！",
+      "金紅色尾羽輕掃，今天特別閃耀喔！",
+      "浴火重生的氣勢，目標一定會達成！",
+      "即使不小心斷連了，用補記券就能像我一樣重新展翅～",
+      "梧桐金巢窩配展開的雙翼，閃耀全場！"
+    ],
+    fox:      [
+      "狐仙搖曳尾光，替你牽來好緣分與財氣！",
+      "鳥居下的御守已經幫你祈福完畢囉～",
+      "輕笑一聲：今天的表現非常滿意呢！",
+      "靈狐耳尖泛紅，其實很喜歡被你摸摸！",
+      "累計互動達 300 次的話，會解鎖神祕的呼嚕守護神喔～",
+      "鳥居御守窩配上多尾扇影，仙氣飄飄！"
+    ]
+  };
+  const PIE_COLORS = ["#0f766e", "#f59e0b", "#e11d48", "#0284c7", "#8b5cf6", "#16a34a", "#ea580c", "#64748b"];
+
+  const makePerCat = () => {
+    const out = {};
+    Object.keys(PET_SPECIES).forEach(k => {
+      out[k] = { xp: 0, customName: "", unlockedStages: [1], displayStage: 1, equipped: { acc: ["acc_bell"], toy: [], bed: [], bg: [], exclusive: [] } };
+    });
+    return out;
+  };
+  const DEFAULT_LEDGER_NAMES = {
+    shared: "共同/家用",
+    studio: "美甲工作室",
+    personal_husband: "個人・老公",
+    personal_wife: "個人・老婆"
+  };
+  const cloneDefaultCategories = () => {
+    const out = {};
+    Object.keys(LEDGER_CATEGORIES).forEach(k => { out[k] = [...LEDGER_CATEGORIES[k]]; });
+    return out;
+  };
+  const defaultState = () => ({
+    ledger: "shared", ledgerNames: { ...DEFAULT_LEDGER_NAMES }, customCategories: cloneDefaultCategories(),
+    txs: [], pendingQueue: [], lastSync: "",
+    syncConfig: { gasUrl: "", sharedKey: "" }, calConfig: { calendarId: "" },
+    todos: [], calEvents: [], aliases: { ...DEFAULT_ALIASES },
+    pet: {
+      variant: "calico", coins: 40, streak: 0, lastRecordDate: "", makeupArmed: false,
+      updated_at: new Date().toISOString(),
+      unlocked: ["acc_bell"], unlockedPets: ["calico", "white", "black", "tabby"], perCat: makePerCat()
+    },
+    encourage: {
+      makeupVouchers: 2, claimedTasks: {}, savedTotal: 0, savedCount: 0,
+      unlockedMilestones: [], hiddenUnlocked: {},
+      petStats: { petCount: 0, dailyPetDate: "", dailyPetCount: 0 },
+      petVoucherGrants: 0, lastTaskReply: ""
+    }
+  });
+
+  let state = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (!raw || typeof raw !== "object") return defaultState();
+      const b = defaultState(), mergedPerCat = { ...b.pet.perCat };
+      Object.keys(PET_SPECIES).forEach(k => {
+        const prev = raw.pet?.perCat?.[k] || {};
+        const xp = Number(prev.xp || 0);
+        const lv = Math.min(20, Math.floor(xp / 100) + 1);
+        const autoStages = STAGE_LEVELS.filter(s => lv >= s);
+        const unlockedStages = Array.from(new Set([1, ...autoStages, ...(prev.unlockedStages || [])]));
+        const highest = unlockedStages[unlockedStages.length - 1] || 1;
+        mergedPerCat[k] = {
+          xp, customName: prev.customName || "",
+          unlockedStages,
+          displayStage: unlockedStages.includes(Number(prev.displayStage)) ? Number(prev.displayStage) : highest,
+          equipped: { acc: ["acc_bell"], toy: [], bed: [], bg: [], exclusive: [], ...(prev.equipped || {}) }
+        };
+      });
+      const mergedCats = cloneDefaultCategories();
+      if (raw.customCategories && typeof raw.customCategories === "object") {
+        Object.keys(mergedCats).forEach(k => {
+          if (Array.isArray(raw.customCategories[k]) && raw.customCategories[k].length) {
+            mergedCats[k] = raw.customCategories[k].map(x => String(x || "").trim()).filter(Boolean);
+          }
+        });
+      }
+      return {
+        ...b, ...raw,
+        ledgerNames: { ...DEFAULT_LEDGER_NAMES, ...(raw.ledgerNames || {}) },
+        customCategories: mergedCats,
+        txs: Array.isArray(raw.txs) ? raw.txs : [],
+        pendingQueue: Array.isArray(raw.pendingQueue) ? raw.pendingQueue : [],
+        todos: Array.isArray(raw.todos) ? raw.todos : [],
+        calEvents: Array.isArray(raw.calEvents) ? raw.calEvents : [],
+        aliases: { ...DEFAULT_ALIASES, ...(raw.aliases || {}) },
+        syncConfig: { ...b.syncConfig, ...(raw.syncConfig || {}) },
+        calConfig: { ...b.calConfig, ...(raw.calConfig || {}) },
+        pet: {
+          ...b.pet, ...(raw.pet || {}),
+          variant: PET_SPECIES[raw.pet?.variant] ? raw.pet.variant : "calico",
+          unlockedPets: Array.from(new Set(["calico", "white", "black", "tabby", ...(raw.pet?.unlockedPets || [])])),
+          perCat: mergedPerCat
+        },
+        encourage: { ...b.encourage, ...(raw.encourage || {}), petStats: { ...b.encourage.petStats, ...(raw.encourage?.petStats || {}) } }
+      };
+    } catch { return defaultState(); }
+  })();
+
+  let draft = { type: "expense", amount: 0, category: "餐飲", note: "" };
+  let statsGran = "day", savedMode = false, v37CalMode = "week", remoteCalEvents = [];
+  let drawTargetId = null, syncInFlight = false, editingTarget = null;
+  let petSeriesFilter = "healing", shopFilter = "all", shopPage = 1, msPage = 1, taskCatFilter = "coop";
+  const MS_PAGE_SIZE = 6;
+  let isRecording = false, recognition = null;
+  const SHOP_PAGE_SIZE = 10;
+
+  // 手寫畫布狀態
+  let hwStrokesItem = [], hwStrokesAmt = [], hwDraftAmt = 0;
+
+  function enqueuePendingTx_(tx) {
+    const id = String(tx.tx_id || "");
+    state.pendingQueue = state.pendingQueue.filter(x => String(x.tx_id) !== id);
+    state.pendingQueue.push(tx);
+  }
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const badge = document.getElementById("syncBadge");
+    if (badge) {
+      badge.textContent = String(state.pendingQueue.length);
+      badge.className = state.pendingQueue.length ? "badge warn" : "badge";
+    }
+  }
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+  }
+  function fmtDate(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+  function todayStr() { return fmtDate(new Date()); }
+  function uuid() { return crypto.randomUUID ? crypto.randomUUID() : "id-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7); }
+  function parseLocalDate(s) { const [y, m, d] = (s || todayStr()).split("-").map(Number); return new Date(y || 2026, (m || 1) - 1, d || 1); }
+  function dayDiff(fromStr, toStr) {
+    if (!fromStr || !toStr) return 999;
+    const a = parseLocalDate(fromStr), b = parseLocalDate(toStr);
+    return Math.round((b - a) / 86400000);
+  }
+  function getWeekRange(d) {
+    const base = new Date(d.getFullYear(), d.getMonth(), d.getDate()), off = (base.getDay() + 6) % 7;
+    const start = new Date(base); start.setDate(base.getDate() - off);
+    const end = new Date(start); end.setDate(start.getDate() + 6);
+    return { start, end };
+  }
+  function sumRange(type, s, e) {
+    return state.txs.filter(t => !t.deleted && t.ledger_id === state.ledger && t.type === type)
+      .filter(t => { const ds = (t.created_at || "").slice(0, 10); return ds >= s && ds <= e; })
+      .reduce((acc, t) => acc + Number(t.amount || 0), 0);
+  }
+  function formatDelta(cur, prev) {
+    if (prev === 0 && cur === 0) return { text: "與前期持平 (0%)", cls: "" };
+    if (prev === 0) return { text: `較前期 +$${cur.toLocaleString()}`, cls: "delta-up" };
+    const diff = cur - prev, pct = ((diff / prev) * 100).toFixed(1), sign = diff > 0 ? "+" : "";
+    return { text: `較前期 ${sign}$${diff.toLocaleString()} (${sign}${pct}%)`, cls: diff > 0 ? "delta-up" : "delta-down" };
+  }
+  function calcLevel(xp) {
+    const rawLv = Math.floor(Number(xp || 0) / 100) + 1;
+    const level = Math.min(20, rawLv);
+    return { level, rawLv, cur: level >= 20 ? 100 : Number(xp || 0) % 100, need: 100 };
+  }
+  function getStageByLevel(lv) {
+    if (lv >= 20) return 20;
+    if (lv >= 13) return 13;
+    if (lv >= 7)  return 7;
+    if (lv >= 3)  return 3;
+    return 1;
+  }
+  function getStageLabel(lv) {
+    return STAGE_META[getStageByLevel(lv)]?.label || "幼年期";
+  }
+  function syncCatStages(prof) {
+    const lv = calcLevel(prof.xp).level;
+    const currentStage = getStageByLevel(lv);
+    const set = new Set([1, ...(prof.unlockedStages || [])]);
+    STAGE_LEVELS.forEach(s => { if (lv >= s) set.add(s); });
+    prof.unlockedStages = Array.from(set).sort((a, b) => a - b);
+    if (!prof.displayStage || !prof.unlockedStages.includes(prof.displayStage)) prof.displayStage = currentStage;
+    return currentStage;
+  }
+  function getCurCat() {
+    const v = PET_SPECIES[state.pet.variant] ? state.pet.variant : "calico";
+    if (!state.pet.perCat[v]) state.pet.perCat[v] = { xp: 0, customName: "", unlockedStages: [1], displayStage: 1, equipped: { acc: ["acc_bell"], toy: [], bed: [], bg: [], exclusive: [] } };
+    syncCatStages(state.pet.perCat[v]);
+    return state.pet.perCat[v];
+  }
+  function normalizeStack(eq) {
+    const out = { acc: [], toy: [], bed: [], bg: [], exclusive: [] };
+    if (!eq) return out;
+    Object.keys(out).forEach(k => {
+      const val = eq[k];
+      if (Array.isArray(val)) out[k] = [...new Set(val.filter(Boolean))];
+      else if (typeof val === "string" && val && !val.startsWith("#")) out[k] = [val];
+    });
+    return out;
+  }
+
+  function hexToRgb_(hex) {
+    const clean = String(hex || "#e2e8f0").replace("#", "");
+    const full = clean.length === 3 ? clean.split("").map(c => c + c).join("") : clean;
+    const n = parseInt(full, 16);
+    if (Number.isNaN(n)) return { r: 203, g: 213, b: 225 };
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+  function mixHex_(hex, targetHex, t) {
+    const a = hexToRgb_(hex), b = hexToRgb_(targetHex);
+    const r = Math.round(a.r + (b.r - a.r) * t);
+    const g = Math.round(a.g + (b.g - a.g) * t);
+    const bl = Math.round(a.b + (b.b - a.b) * t);
+    return `#${[r, g, bl].map(x => Math.max(0, Math.min(255, x)).toString(16).padStart(2, "0")).join("")}`;
+  }
+
+  function renderPetSVG(targetId) {
+    const el = document.getElementById(targetId);
+    if (!el) return;
+    const v = PET_SPECIES[state.pet.variant] ? state.pet.variant : "calico";
+    const info = PET_SPECIES[v], prof = getCurCat(), eq = normalizeStack(prof.equipped);
+    const dispStage = STAGE_META[prof.displayStage] ? prof.displayStage : getStageByLevel(calcLevel(prof.xp).level);
+    const isRoom = eq.bg.includes("bg_room");
+    el.style.background = isRoom ? "linear-gradient(180deg, #fef9c3 0%, #fef3c7 68%, #fde68a 100%)" : "#ffffff";
+
+    // 階段參數：1幼年(淡色/簡單輪廓) -> 3成長(特徵/稍大) -> 7成熟(正常輪廓) -> 13完全體(巨大+獨有特殊裝飾) -> 20究極體(粗體巨大+更多裝飾+獨立周圍特效)
+    const stageSpec = {
+      1:  { scale: 0.78, stroke: 2.0, tint: 0.56 },
+      3:  { scale: 0.89, stroke: 2.4, tint: 0.24 },
+      7:  { scale: 1.00, stroke: 2.9, tint: 0.00 },
+      13: { scale: 1.12, stroke: 3.4, tint: 0.00 },
+      20: { scale: 1.20, stroke: 4.3, tint: 0.00 }
+    }[dispStage] || { scale: 1.00, stroke: 2.9, tint: 0.00 };
+
+    const baseFill = stageSpec.tint > 0 ? mixHex_(info.base, "#ffffff", stageSpec.tint) : info.base;
+    const p1Fill = stageSpec.tint > 0 ? mixHex_(info.p1, "#ffffff", stageSpec.tint * 0.85) : info.p1;
+    const p2Fill = stageSpec.tint > 0 ? mixHex_(info.p2, "#cbd5e1", stageSpec.tint * 0.8) : info.p2;
+    const strokeCol = dispStage === 1 ? "#475569" : "#0f172a";
+    const sw = stageSpec.stroke;
+
+    // 背景景緻（陽光窗台）
+    const roomBg = isRoom
+      ? `<g opacity="0.9">
+           <rect x="7" y="8" width="24" height="22" rx="3" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.6"/>
+           <line x1="19" y1="8" x2="19" y2="30" stroke="#f59e0b" stroke-width="1.2"/>
+           <line x1="7" y1="19" x2="31" y2="19" stroke="#f59e0b" stroke-width="1.2"/>
+           <circle cx="86" cy="16" r="6.5" fill="#facc15" opacity="0.85"/>
+           <rect x="0" y="89" width="100" height="15" fill="#fcd34d" opacity="0.55"/>
+         </g>`
+      : "";
+
+    // 窩與景（高辨識度造型）
+    const nestMap = {
+      bed_felt: `<g>
+        <ellipse cx="50" cy="94" rx="38" ry="9" fill="#d97706" stroke="#78350f" stroke-width="1.8"/>
+        <ellipse cx="50" cy="92" rx="31" ry="6" fill="#fde68a"/>
+        <path d="M22,90 Q50,82 78,90" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 2"/>
+      </g>`,
+      bed_igloo: `<g>
+        <path d="M12,99 Q14,64 50,62 Q86,64 88,99 Z" fill="#e0f2fe" stroke="#0369a1" stroke-width="2.3"/>
+        <path d="M34,99 Q36,76 50,75 Q64,76 66,99 Z" fill="#0f172a"/>
+        <circle cx="50" cy="64" r="3.5" fill="#38bdf8"/>
+      </g>`,
+      nest_husky: `<g>
+        <polygon points="10,99 50,64 90,99" fill="#bae6fd" stroke="#0369a1" stroke-width="2.2"/>
+        <polygon points="36,99 50,78 64,99" fill="#1e293b"/>
+        <path d="M16,90 L84,90" stroke="#fff" stroke-width="2" stroke-dasharray="5 4"/>
+      </g>`,
+      nest_capy: `<g>
+        <rect x="14" y="77" width="72" height="22" rx="7" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+        <rect x="18" y="75" width="64" height="6" rx="3" fill="#b45309"/>
+        <path d="M26,73 Q29,67 26,63 M50,72 Q53,66 50,62 M74,73 Q77,67 74,63" fill="none" stroke="#38bdf8" stroke-width="1.8" opacity="0.75"/>
+      </g>`,
+      nest_shiba: `<g>
+        <path d="M16,99 L16,78 L50,63 L84,78 L84,99 Z" fill="#d97706" stroke="#78350f" stroke-width="2"/>
+        <rect x="36" y="81" width="28" height="18" rx="3" fill="#451a03"/>
+        <rect x="26" y="73" width="48" height="4" rx="2" fill="#fef3c7"/>
+      </g>`,
+      nest_bsh: `<g>
+        <rect x="14" y="81" width="72" height="18" rx="6" fill="#94a3b8" stroke="#334155" stroke-width="2"/>
+        <rect x="10" y="76" width="12" height="23" rx="5" fill="#64748b" stroke="#334155" stroke-width="1.8"/>
+        <rect x="78" y="76" width="12" height="23" rx="5" fill="#64748b" stroke="#334155" stroke-width="1.8"/>
+      </g>`,
+      nest_leopard: `<g>
+        <ellipse cx="50" cy="94" rx="40" ry="9" fill="#3f6212" stroke="#1a2e05" stroke-width="2"/>
+        <path d="M20,91 Q35,82 50,91 Q65,82 80,91" fill="none" stroke="#84cc16" stroke-width="2.5"/>
+        <circle cx="30" cy="94" r="2" fill="#bef264"/><circle cx="70" cy="94" r="2" fill="#bef264"/>
+      </g>`,
+      nest_bear: `<g>
+        <path d="M12,99 L50,60 L88,99 Z" fill="#14532d" stroke="#052e16" stroke-width="2.2"/>
+        <rect x="39" y="82" width="22" height="17" rx="3" fill="#78350f"/>
+        <circle cx="50" cy="72" r="4" fill="#facc15"/>
+      </g>`,
+      nest_deer: `<g>
+        <ellipse cx="50" cy="95" rx="42" ry="8.5" fill="#65a30d" stroke="#365314" stroke-width="1.8"/>
+        <path d="M16,93 L22,82 L28,93 M46,93 L52,81 L58,93 M72,93 L78,83 L84,93" fill="#a3e635" opacity="0.8"/>
+      </g>`,
+      nest_pang: `<g>
+        <path d="M16,99 Q18,74 50,74 Q82,74 84,99 Z" fill="#78716c" stroke="#292524" stroke-width="2"/>
+        <ellipse cx="50" cy="93" rx="22" ry="5" fill="#fef3c7" opacity="0.55"/>
+      </g>`,
+      nest_dragon: `<g>
+        <ellipse cx="50" cy="94" rx="43" ry="9.5" fill="#b45309" stroke="#fef08a" stroke-width="2"/>
+        <path d="M14,92 Q50,83 86,92" fill="none" stroke="#facc15" stroke-width="2.5"/>
+        <circle cx="24" cy="94" r="2.6" fill="#38bdf8"/><circle cx="76" cy="94" r="2.6" fill="#38bdf8"/>
+      </g>`,
+      nest_rabbit: `<g>
+        <ellipse cx="50" cy="94" rx="40" ry="9" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+        <ellipse cx="50" cy="92" rx="30" ry="5.5" fill="#fef08a" opacity="0.75"/>
+      </g>`,
+      nest_phoenix: `<g>
+        <path d="M12,97 Q32,82 50,92 Q68,82 88,97 Q50,104 12,97 Z" fill="#ea580c" stroke="#facc15" stroke-width="2"/>
+        <path d="M26,93 L32,85 L38,93 M62,93 L68,85 L74,93" fill="#fde047"/>
+      </g>`,
+      nest_fox: `<g>
+        <path d="M16,99 L16,78 L84,78 L84,99 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="2"/>
+        <path d="M12,78 L50,62 L88,78 Z" fill="#991b1b" stroke="#facc15" stroke-width="1.8"/>
+        <rect x="42" y="84" width="16" height="15" rx="2" fill="#fde047"/>
+      </g>`
+    };
+    const nest = (eq.bed || []).map(id => nestMap[id] || "").join("");
+
+    // 究極體（Lv.20）每種寵物獨立周圍特效
+    const ultEffects = (() => {
+      if (dispStage < 20) return "";
+      const map = {
+        calico:   '<g stroke="#f59e0b" fill="#fde047" opacity="0.92"><circle cx="12" cy="24" r="3"/><circle cx="88" cy="26" r="3"/><path d="M10,74 L14,68 L18,74 M82,74 L86,68 L90,74" fill="none" stroke-width="2"/></g>',
+        white:    '<g stroke="#38bdf8" fill="none" stroke-width="2" opacity="0.88"><circle cx="50" cy="52" r="46" stroke-dasharray="3 5"/><path d="M14,32 L22,32 M18,28 L18,36 M80,32 L88,32 M84,28 L84,36"/></g>',
+        black:    '<g stroke="#a855f7" fill="#facc15" opacity="0.92"><circle cx="50" cy="52" r="46" fill="none" stroke-width="2.2" stroke-dasharray="7 5"/><polygon points="14,52 19,47 24,52 19,57"/><polygon points="76,52 81,47 86,52 81,57"/></g>',
+        tabby:    '<g stroke="#0d9488" fill="#2dd4bf" opacity="0.88"><path d="M8,36 Q18,30 24,42 M92,36 Q82,30 76,42" fill="none" stroke-width="2.4"/><circle cx="14" cy="70" r="2.8"/><circle cx="86" cy="70" r="2.8"/></g>',
+        husky:    '<g stroke="#0284c7" fill="#bae6fd" opacity="0.92"><polygon points="14,22 18,30 10,30"/><polygon points="86,22 90,30 82,30"/><circle cx="12" cy="64" r="3.5"/><circle cx="88" cy="64" r="3.5"/></g>',
+        capybara: '<g stroke="#16a34a" fill="#fef08a" opacity="0.92"><circle cx="50" cy="52" r="45" fill="none" stroke-dasharray="2 6" stroke-width="3"/><circle cx="16" cy="40" r="3"/><circle cx="84" cy="40" r="3"/></g>',
+        shiba:    '<g stroke="#ea580c" fill="#fdba74" opacity="0.92"><path d="M8,28 L18,22 M92,28 L82,22" stroke-width="2.6"/><circle cx="14" cy="68" r="3.2"/><circle cx="86" cy="68" r="3.2"/></g>',
+        bsh:      '<g stroke="#64748b" fill="#e2e8f0" opacity="0.92"><circle cx="50" cy="52" r="45" fill="none" stroke-dasharray="8 4" stroke-width="2"/><path d="M10,48 L18,44 L18,52 Z M90,48 L82,44 L82,52 Z"/></g>',
+        leopard:  '<g stroke="#15803d" fill="#86efac" opacity="0.92"><path d="M6,56 Q16,30 28,22" fill="none" stroke-width="2.5"/><path d="M94,56 Q84,30 72,22" fill="none" stroke-width="2.5"/></g>',
+        bear:     '<g stroke="#0f172a" fill="#f8fafc" opacity="0.92"><circle cx="50" cy="52" r="46" fill="none" stroke-width="2.6" stroke-dasharray="10 4"/><circle cx="12" cy="34" r="3.5"/><circle cx="88" cy="34" r="3.5"/></g>',
+        deer:     '<g stroke="#65a30d" fill="#fef08a" opacity="0.92"><path d="M12,24 L17,16 L22,24 M78,24 L83,16 L88,24" fill="none" stroke-width="2.4"/><circle cx="14" cy="66" r="3"/></g>',
+        pangolin: '<g stroke="#78716c" fill="#fde68a" opacity="0.92"><polygon points="10,46 18,40 18,52"/><polygon points="90,46 82,40 82,52"/><circle cx="50" cy="8" r="3.5"/></g>',
+        dragon:   '<g stroke="#facc15" fill="#dc2626" opacity="0.96"><path d="M4,58 Q22,8 50,12 Q78,8 96,58" fill="none" stroke-width="3.6" stroke-dasharray="6 3"/><circle cx="10" cy="36" r="4.5" fill="#fde047"/><circle cx="90" cy="36" r="4.5" fill="#fde047"/></g>',
+        rabbit:   '<g stroke="#f472b6" fill="#fef08a" opacity="0.94"><circle cx="50" cy="52" r="46" fill="none" stroke-width="2.4" stroke-dasharray="3 4"/><circle cx="16" cy="24" r="3.5"/><circle cx="84" cy="24" r="3.5"/></g>',
+        phoenix:  '<g stroke="#e11d48" fill="#facc15" opacity="0.96"><path d="M6,76 Q4,30 30,16 Q26,44 18,68 Z" fill="#f97316" opacity="0.78"/><path d="M94,76 Q96,30 70,16 Q74,44 82,68 Z" fill="#f97316" opacity="0.78"/><circle cx="50" cy="8" r="4"/></g>',
+        fox:      '<g stroke="#fb7185" fill="#fde047" opacity="0.96"><path d="M10,80 Q2,46 22,26 Q28,50 24,76 Z" fill="#fb7185" opacity="0.72"/><path d="M90,80 Q98,46 78,26 Q72,50 76,76 Z" fill="#fb7185" opacity="0.72"/><circle cx="14" cy="22" r="3"/><circle cx="86" cy="22" r="3"/></g>'
+      };
+      return map[v] || "";
+    })();
+
+    // 各寵物尾巴（依物種與時期調整形狀與辨識度）
+    const tailEl = (() => {
+      if (v === "husky") {
+        return `<path d="M66,76 Q88,68 83,52 Q76,46 69,56" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="${sw * 0.85}" stroke-linecap="round"/>`;
+      }
+      if (v === "shiba") {
+        return `<path d="M66,75 Q87,74 86,58 Q83,49 74,52 Q78,61 68,66" fill="${baseFill}" stroke="${strokeCol}" stroke-width="${sw * 0.85}" stroke-linejoin="round"/>`;
+      }
+      if (v === "dragon") {
+        const tip = dispStage >= 13 ? '<polygon points="94,54 84,50 86,62" fill="#facc15" stroke="#0f172a" stroke-width="1.4"/>' : "";
+        return `<path d="M67,78 Q88,82 90,60 Q85,54 78,62" fill="none" stroke="${baseFill}" stroke-width="${sw * 1.4}" stroke-linecap="round"/>${tip}`;
+      }
+      if (v === "phoenix") {
+        return `<path d="M66,78 Q92,76 95,54 Q84,60 80,68 M65,82 Q88,90 92,72" fill="none" stroke="${p1Fill}" stroke-width="3.4" stroke-linecap="round"/>`;
+      }
+      if (v === "fox") {
+        const extraTail = dispStage >= 13 ? `<path d="M64,82 Q88,88 92,70 Q81,64 68,76" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="2"/>` : "";
+        return `${extraTail}<path d="M66,74 Q92,66 90,46 Q78,44 68,64" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="2.2"/><circle cx="89" cy="49" r="5" fill="#fff"/>`;
+      }
+      if (v === "rabbit") {
+        return `<circle cx="71" cy="79" r="6.2" fill="#fff" stroke="${strokeCol}" stroke-width="2"/>`;
+      }
+      if (v === "bear") {
+        return `<circle cx="70" cy="79" r="5.5" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2"/>`;
+      }
+      if (v === "pangolin") {
+        return `<path d="M67,78 Q84,84 88,72 Q77,68 68,72" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="2.2"/>`;
+      }
+      if (v === "capybara") {
+        return `<path d="M70,79 L76,76" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round"/>`;
+      }
+      if (v === "deer") {
+        return `<path d="M69,76 L79,69 L75,80 Z" fill="${p2Fill}" stroke="${strokeCol}" stroke-width="1.6"/>`;
+      }
+      // 貓科與石虎：S 型尾巴 + 紋樣
+      const catCol = v === "calico" ? p1Fill : (v === "leopard" ? baseFill : baseFill);
+      const tailTip = v === "calico" ? '<circle cx="85" cy="51" r="4.5" fill="#1e293b"/>' : (v === "leopard" ? '<circle cx="84" cy="53" r="2.2" fill="#451a03"/>' : "");
+      return `<path d="M66,78 Q88,78 86,56 Q83,49 77,55" fill="none" stroke="${catCol}" stroke-width="${Math.max(4.5, sw * 1.65)}" stroke-linecap="round"/><path d="M66,78 Q88,78 86,56 Q83,49 77,55" fill="none" stroke="${strokeCol}" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>${tailTip}`;
+    })();
+
+    // 完全體（Lv.13+）每種寵物獨有特殊裝飾
+    const completeDecor = (() => {
+      if (dispStage < 13) return "";
+      const map = {
+        calico:   '<path d="M31,66 Q50,74 69,66 L67,75 Q50,82 33,75 Z" fill="#f59e0b" stroke="#0f172a" stroke-width="1.6"/>',
+        white:    '<ellipse cx="50" cy="14" rx="15" ry="3.6" fill="none" stroke="#38bdf8" stroke-width="2.6"/>',
+        black:    '<circle cx="50" cy="31" r="3.4" fill="#facc15" stroke="#0f172a" stroke-width="1.2"/>',
+        tabby:    '<rect x="33" y="37" width="13" height="8" rx="3" fill="none" stroke="#0f766e" stroke-width="2"/><rect x="54" y="37" width="13" height="8" rx="3" fill="none" stroke="#0f766e" stroke-width="2"/><line x1="46" y1="41" x2="54" y2="41" stroke="#0f766e" stroke-width="2"/>',
+        husky:    '<path d="M32,37 L68,37 L65,47 L35,47 Z" fill="#38bdf8" opacity="0.65" stroke="#0369a1" stroke-width="1.8"/>',
+        capybara: '<circle cx="50" cy="21" r="6" fill="#facc15" stroke="#16a34a" stroke-width="2"/><path d="M50,15 Q56,9 60,14" fill="none" stroke="#16a34a" stroke-width="2.2"/>',
+        shiba:    '<path d="M34,63 L66,63 L64,71 L36,71 Z" fill="#0f766e" stroke="#0f172a" stroke-width="1.6"/><circle cx="50" cy="67" r="2.5" fill="#facc15"/>',
+        bsh:      '<path d="M38,63 L50,70 L62,63 L50,58 Z" fill="#be123c" stroke="#0f172a" stroke-width="1.4"/>',
+        leopard:  '<path d="M27,26 L38,31 M73,26 L62,31" stroke="#15803d" stroke-width="3.2" stroke-linecap="round"/>',
+        bear:     '<path d="M40,63 L50,73 L60,63 Z" fill="#facc15" stroke="#0f172a" stroke-width="1.5"/>',
+        deer:     '<circle cx="50" cy="18" r="3.5" fill="#fde047" stroke="#65a30d" stroke-width="1.5"/>',
+        pangolin: '<path d="M32,62 L50,78 L68,62" fill="none" stroke="#d97706" stroke-width="3.4"/>',
+        dragon:   '<circle cx="50" cy="13" r="6.5" fill="#38bdf8" stroke="#facc15" stroke-width="2.2"/>',
+        rabbit:   '<path d="M36,24 L50,17 L64,24" fill="none" stroke="#f472b6" stroke-width="3"/>',
+        phoenix:  '<path d="M20,66 Q32,48 40,66 M80,66 Q68,48 60,66" fill="#facc15" stroke="#e11d48" stroke-width="1.6"/>',
+        fox:      '<path d="M24,68 Q38,54 50,72 Q62,54 76,68" fill="#fb7185" opacity="0.72"/>'
+      };
+      return map[v] || "";
+    })();
+
+    // 成長期（Lv.3+）特徵：耳/角/翼等輪廓；幼年期（Lv.1）保持簡單輪廓
+    const growthFeatures = (() => {
+      if (dispStage < 3) return "";
+      if (v === "dragon") {
+        return `<path d="M30,33 L18,10 L41,25 Z" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="${sw * 0.72}"/><path d="M70,33 L82,10 L59,25 Z" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="${sw * 0.72}"/>`;
+      }
+      if (v === "phoenix") {
+        return `<polygon points="50,9 40,27 60,27" fill="${p1Fill}" stroke="#e11d48" stroke-width="2"/><path d="M22,74 Q14,56 30,52" fill="none" stroke="${p1Fill}" stroke-width="3.2"/><path d="M78,74 Q86,56 70,52" fill="none" stroke="${p1Fill}" stroke-width="3.2"/>`;
+      }
+      if (v === "fox") {
+        return `<polygon points="26,38 17,11 43,27" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="${sw * 0.75}"/><polygon points="74,38 83,11 57,27" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="${sw * 0.75}"/>`;
+      }
+      if (v === "deer") {
+        return `<path d="M37,26 L28,11 M33,18 L24,19 M63,26 L72,11 M67,18 L76,19" stroke="${p2Fill}" stroke-width="3.1" stroke-linecap="round"/>`;
+      }
+      if (v === "rabbit") {
+        return `<ellipse cx="38" cy="17" rx="5.5" ry="16" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.2"/><ellipse cx="62" cy="17" rx="5.5" ry="16" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.2"/>`;
+      }
+      if (v === "bear") {
+        return `<circle cx="30" cy="27" r="7.5" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.3"/><circle cx="70" cy="27" r="7.5" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.3"/>`;
+      }
+      if (v === "pangolin") {
+        return `<path d="M29,43 Q50,23 71,43 Z" fill="${p1Fill}" stroke="${strokeCol}" stroke-width="2.2"/>`;
+      }
+      if (info.silhouette === "dog") {
+        return `<polygon points="27,41 18,21 39,30" fill="${p2Fill}" stroke="${strokeCol}" stroke-width="2.2"/><polygon points="73,41 82,21 61,30" fill="${p2Fill}" stroke="${strokeCol}" stroke-width="2.2"/>`;
+      }
+      return `<polygon points="28,36 22,14 42,27" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.3"/><polygon points="72,36 78,14 58,27" fill="${baseFill}" stroke="${strokeCol}" stroke-width="2.3"/>`;
+    })();
+
+    // 軀幹（可套用配件）與頭部
+    const bodyEl = info.silhouette === "capybara"
+      ? `<rect x="30" y="56" width="40" height="28" rx="13" fill="${baseFill}" stroke="${strokeCol}" stroke-width="${sw}"/>`
+      : `<ellipse cx="50" cy="72" rx="21" ry="16" fill="${baseFill}" stroke="${strokeCol}" stroke-width="${sw}"/>`;
+
+    const headEl = info.silhouette === "capybara"
+      ? `<rect x="28" y="27" width="44" height="31" rx="14" fill="${baseFill}" stroke="${strokeCol}" stroke-width="${sw}"/>`
+      : `<circle cx="50" cy="44" r="21.5" fill="${baseFill}" stroke="${strokeCol}" stroke-width="${sw}"/>`;
+
+    // 成熟期（Lv.7+）才展開較完整斑紋；幼年保持簡潔
+    const markings = dispStage < 7 ? "" : (
+      v === "calico" ? `<circle cx="38" cy="40" r="6.8" fill="${p1Fill}" opacity="0.88"/><circle cx="62" cy="43" r="5.5" fill="${p2Fill}" opacity="0.82"/>`
+      : v === "white" ? `<ellipse cx="38" cy="49" rx="4.2" ry="2.3" fill="#fbcfe8" opacity="0.85"/><ellipse cx="62" cy="49" rx="4.2" ry="2.3" fill="#fbcfe8" opacity="0.85"/>`
+      : v === "black" ? `<path d="M46,72 Q50,76 54,72" fill="none" stroke="#a855f7" stroke-width="2.2"/>`
+      : v === "tabby" ? `<path d="M44,29 L46,35 M50,28 L50,35 M56,29 L54,35 M32,70 L39,72 M68,70 L61,72" stroke="${p2Fill}" stroke-width="2.4" stroke-linecap="round"/>`
+      : v === "husky" ? `<path d="M34,36 Q50,26 66,36 Q66,54 50,56 Q34,54 34,36 Z" fill="${p1Fill}" opacity="0.9"/>`
+      : v === "shiba" ? `<ellipse cx="41" cy="41" rx="3" ry="2" fill="${p1Fill}"/><ellipse cx="59" cy="41" rx="3" ry="2" fill="${p1Fill}"/><path d="M36,52 Q50,62 64,52" fill="${p1Fill}" opacity="0.92"/>`
+      : v === "capybara" ? `<ellipse cx="50" cy="51" rx="8" ry="5.5" fill="${p2Fill}" opacity="0.35"/>`
+      : v === "bsh" ? `<ellipse cx="36" cy="50" rx="5" ry="3.5" fill="${p1Fill}" opacity="0.5"/><ellipse cx="64" cy="50" rx="5" ry="3.5" fill="${p1Fill}" opacity="0.5"/>`
+      : v === "leopard" ? `<circle cx="36" cy="39" r="3.8" fill="${p1Fill}"/><circle cx="64" cy="41" r="3.8" fill="${p1Fill}"/><circle cx="50" cy="68" r="4.8" fill="${p1Fill}"/>`
+      : v === "bear" ? `<path d="M37,65 Q50,78 63,65" fill="none" stroke="${p1Fill}" stroke-width="4.2" stroke-linecap="round"/>`
+      : v === "deer" ? `<circle cx="39" cy="68" r="2.5" fill="#fff"/><circle cx="50" cy="73" r="2.5" fill="#fff"/><circle cx="61" cy="68" r="2.5" fill="#fff"/>`
+      : v === "pangolin" ? `<path d="M34,68 L42,74 L50,68 L58,74 L66,68" fill="none" stroke="${p1Fill}" stroke-width="2.5"/>`
+      : v === "dragon" ? `<path d="M34,68 Q50,78 66,68" fill="none" stroke="${p1Fill}" stroke-width="4"/>`
+      : v === "rabbit" ? `<ellipse cx="37" cy="50" rx="3.8" ry="2.1" fill="#fbcfe8"/><ellipse cx="63" cy="50" rx="3.8" ry="2.1" fill="#fbcfe8"/>`
+      : v === "phoenix" ? `<path d="M36,72 Q50,82 64,72" fill="none" stroke="#facc15" stroke-width="3.2"/>`
+      : v === "fox" ? `<path d="M34,48 L40,44 M66,48 L60,44" stroke="#e11d48" stroke-width="2.2"/>` : ""
+    );
+
+    // 商店配件與專屬物件（高辨識度 SVG 繪製）
+    const crown = eq.acc.includes("acc_crown") ? '<path d="M34,24 L38,10 L46,18 L50,8 L54,18 L62,10 L66,24 Z" fill="#facc15" stroke="#78350f" stroke-width="1.8"/><circle cx="50" cy="18" r="2" fill="#e11d48"/>' : "";
+    const scarf = eq.acc.includes("acc_scarf") ? '<path d="M30,61 Q50,70 70,61 L68,70 Q50,78 32,70 Z" fill="#0d9488" stroke="#134e4a" stroke-width="1.6"/><path d="M58,69 L63,86 L69,84 L64,68" fill="#14b8a6" stroke="#134e4a" stroke-width="1.4"/>' : "";
+    const bell = eq.acc.includes("acc_bell") ? '<circle cx="50" cy="70" r="5" fill="#facc15" stroke="#78350f" stroke-width="1.6"/><line x1="50" y1="70" x2="50" y2="75" stroke="#78350f" stroke-width="1.4"/>' : "";
+
+    const exMap = {
+      ex_calico_apron: '<path d="M32,66 L68,66 L71,87 Q50,91 29,87 Z" fill="#fb923c" stroke="#9a3412" stroke-width="1.6"/><circle cx="50" cy="77" r="3" fill="#fff7ed"/>',
+      ex_white_halo:   '<ellipse cx="50" cy="13" rx="16" ry="4.2" fill="none" stroke="#38bdf8" stroke-width="2.6"/>',
+      ex_black_cape:   '<path d="M26,64 L16,90 L84,90 L74,64 Z" fill="#312e81" opacity="0.88" stroke="#facc15" stroke-width="1.6"/>',
+      ex_tabby_goggle: '<rect x="31" y="38" width="15" height="9" rx="3.5" fill="#99f6e4" fill-opacity="0.45" stroke="#0f766e" stroke-width="2"/><rect x="54" y="38" width="15" height="9" rx="3.5" fill="#99f6e4" fill-opacity="0.45" stroke="#0f766e" stroke-width="2"/><line x1="46" y1="42" x2="54" y2="42" stroke="#0f766e" stroke-width="2.2"/>',
+      ex_husky_goggle: '<path d="M30,37 L70,37 L67,48 L33,48 Z" fill="#7dd3fc" fill-opacity="0.55" stroke="#0284c7" stroke-width="2"/>',
+      ex_capy_yuzu:    '<circle cx="50" cy="20" r="6.5" fill="#facc15" stroke="#ca8a04" stroke-width="1.8"/><path d="M50,13 Q56,8 60,13" fill="none" stroke="#16a34a" stroke-width="2"/>',
+      ex_shiba_bow:    '<polygon points="35,63 50,69 35,75" fill="#0f766e" stroke="#042f2e" stroke-width="1.4"/><polygon points="65,63 50,69 65,75" fill="#0f766e" stroke="#042f2e" stroke-width="1.4"/><circle cx="50" cy="69" r="3.5" fill="#facc15"/>',
+      ex_bsh_tea:      '<rect x="38" y="64" width="24" height="7" rx="3" fill="#fef3c7" stroke="#b45309" stroke-width="1.4"/>',
+      ex_leopard_camo: '<path d="M25,25 L39,30 M75,25 L61,30" stroke="#15803d" stroke-width="3.2" stroke-linecap="round"/>',
+      ex_bear_v:       '<path d="M39,63 L50,75 L61,63" fill="none" stroke="#f8fafc" stroke-width="3.5" stroke-linecap="round"/>',
+      ex_deer_leaf:    '<path d="M34,26 Q50,16 66,26" fill="none" stroke="#22c55e" stroke-width="3"/><circle cx="50" cy="20" r="2.6" fill="#f43f5e"/>',
+      ex_pang_scale:   '<path d="M34,63 L50,79 L66,63" fill="none" stroke="#f59e0b" stroke-width="3.2"/>',
+      ex_dragon_pearl: '<circle cx="50" cy="12" r="6.5" fill="#38bdf8" stroke="#fef08a" stroke-width="2"/>',
+      ex_rabbit_pestle:'<path d="M35,23 L50,15 L65,23" fill="none" stroke="#ec4899" stroke-width="2.8"/>',
+      ex_phoenix_plume:'<path d="M70,74 Q96,56 90,30" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round"/>',
+      ex_fox_fan:      '<path d="M18,68 Q36,48 50,74 Z" fill="#fb7185" stroke="#be123c" stroke-width="1.6"/>'
+    };
+    const ex = (eq.exclusive || []).map(id => exMap[id] || "").join("");
+
+    const toyMap = {
+      toy_feather: '<g><line x1="88" y1="96" x2="74" y2="56" stroke="#78350f" stroke-width="2.6" stroke-linecap="round"/><path d="M74,56 Q85,44 92,53 Q82,59 74,56 Z" fill="#ec4899" stroke="#9d174d" stroke-width="1.2"/></g>',
+      toy_ball:    '<g><circle cx="86" cy="86" r="8.5" fill="#8b5cf6" stroke="#4c1d95" stroke-width="1.8"/><path d="M79,82 Q86,88 93,83 M81,92 Q87,84 92,91" fill="none" stroke="#ede9fe" stroke-width="1.4"/></g>'
+    };
+    const toy = (eq.toy || []).map(id => toyMap[id] || "").join("");
+
+    const eye = v === "black" ? "#fef08a" : "#0f172a";
+
+    el.innerHTML = `<svg viewBox="0 0 100 104" width="93%" height="93%">${roomBg}${ultEffects}${nest}<g transform="translate(50,54) scale(${stageSpec.scale}) translate(-50,-54)">${tailEl}${bodyEl}${growthFeatures}${headEl}${markings}${completeDecor}<circle cx="42" cy="45" r="3.2" fill="${eye}"/><circle cx="58" cy="45" r="3.2" fill="${eye}"/><polygon points="48,50 52,50 50,53" fill="#fb7185"/>${crown}${scarf}${bell}${ex}</g>${toy}</svg>`;
+  }
+
+  function getCounts() {
+    const active = state.txs.filter(t => !t.deleted);
+    const today = todayStr(), monthKey = today.slice(0, 7);
+    const wk = getWeekRange(new Date()), ws = fmtDate(wk.start), we = fmtDate(wk.end);
+    const dayTxs = active.filter(t => (t.created_at || "").slice(0, 10) === today);
+    const weekTxs = active.filter(t => { const ds = (t.created_at || "").slice(0, 10); return ds >= ws && ds <= we; });
+    const monthTxs = active.filter(t => (t.created_at || "").slice(0, 7) === monthKey);
+    const dailyPet = state.encourage.petStats?.dailyPetDate === today ? Number(state.encourage.petStats.dailyPetCount || 0) : 0;
+    const monthDays = new Set(monthTxs.map(t => (t.created_at || "").slice(0, 10))).size;
+    return {
+      todayKey: today, weekKey: ws, monthKey,
+      dayTotal: dayTxs.length,
+      dayNonCash: dayTxs.filter(t => t.payment && t.payment !== "現金").length,
+      dailyPet,
+      totalTx: active.length, weekTotal: weekTxs.length,
+      wifeWeek: weekTxs.filter(t => t.actor === "wife").length,
+      husbandWeek: weekTxs.filter(t => t.actor === "husband").length,
+      studioWeek: weekTxs.filter(t => t.ledger_id === "studio").length,
+      distinctLedgers: new Set(weekTxs.map(t => t.ledger_id)).size,
+      bothActive: (weekTxs.some(t => t.actor === "wife") && weekTxs.some(t => t.actor === "husband")) ? 1 : 0,
+      monthDays, monthTotal: monthTxs.length,
+      streak: Number(state.pet.streak || 0), savedCount: Number(state.encourage.savedCount || 0),
+      petCount: Number(state.encourage.petStats?.petCount || 0)
+    };
+  }
+
+  function buildTasksByCategory(c) {
+    return {
+      coop: [
+        { id: `wk_20_${c.weekKey}`, title: "本週兩人合計記滿 20 筆", cur: c.weekTotal, goal: 20, reward: 40 },
+        { id: `wk_both_${c.weekKey}`, title: "本週老公＋老婆都有記帳", cur: c.bothActive, goal: 1, reward: 30 },
+        { id: `wk_st_${c.weekKey}`, title: "本週記錄美甲工作室收支", cur: Math.min(c.studioWeek, 1), goal: 1, reward: 25 }
+      ],
+      daily: [
+        { id: `dy_1_${c.todayKey}`, title: "今日完成 1 筆記帳", cur: c.dayTotal, goal: 1, reward: 15 },
+        { id: `dy_nc_${c.todayKey}`, title: "今日使用非現金支付記帳 1 筆", cur: c.dayNonCash, goal: 1, reward: 15 },
+        { id: `dy_pat_${c.todayKey}`, title: "今日摸摸夥伴 3 次", cur: c.dailyPet, goal: 3, reward: 10 }
+      ],
+      weekly: [
+        { id: `wk_h5_${c.weekKey}`, title: "本週老公記滿 5 筆", cur: c.husbandWeek, goal: 5, reward: 20 },
+        { id: `wk_w5_${c.weekKey}`, title: "本週老婆記滿 5 筆", cur: c.wifeWeek, goal: 5, reward: 20 },
+        { id: `wk_l3_${c.weekKey}`, title: "本週跨 3 個帳簿記帳", cur: c.distinctLedgers, goal: 3, reward: 25 }
+      ],
+      monthly: [
+        { id: `mo_d20_${c.monthKey}`, title: "本月累計記帳達 20 天", cur: c.monthDays, goal: 20, reward: 80 },
+        { id: `mo_t50_${c.monthKey}`, title: "本月累計記帳達 50 筆", cur: c.monthTotal, goal: 50, reward: 60 }
+      ],
+      special: [
+        { id: `sp_pat100`, title: "累計互動達 100 次", cur: c.petCount, goal: 100, reward: 50 },
+        { id: `sp_sv5`, title: "累計省下金額達 5 次", cur: c.savedCount, goal: 5, reward: 45 },
+        { id: `sp_st7`, title: "連續記帳達 7 天", cur: c.streak, goal: 7, reward: 60 }
+      ]
+    };
+  }
+
+  function updateTaskReplyBanner() {
+    const el = document.getElementById("taskReplyBanner");
+    if (!el) return;
+    const today = todayStr(), diff = dayDiff(state.pet.lastRecordDate, today);
+    let msg = state.encourage.lastTaskReply || "";
+    if (!msg) {
+      if (state.pet.lastRecordDate && diff >= 2) msg = `提醒：已中斷 ${diff - 1} 天，使用補記券後下次記帳可延續原連勝！`;
+      else if (state.pet.makeupArmed) msg = "已啟用補記券保護：今天記帳將延續原本連勝天數！";
+      else if (state.pet.streak > 0 && diff === 0) msg = `狀態良好：今日已記帳，目前連續 ${state.pet.streak} 天！`;
+      else msg = "夥伴狀態：今天記一筆就能推進任務進度喔！";
+    }
+    el.textContent = `夥伴回覆：${msg}`;
+  }
+
+  function checkMilestones() {
+    const c = getCounts();
+    MILESTONES.forEach(ms => {
+      if (!state.encourage.unlockedMilestones.includes(ms.id) && ms.check(c, state)) {
+        state.encourage.unlockedMilestones.push(ms.id); state.pet.coins += ms.reward;
+        state.encourage.lastTaskReply = `恭喜達成里程碑「${ms.label}」！+${ms.reward} 幣`;
+        toast(`🏆 達成里程碑「${ms.label}」！+${ms.reward} 幣`);
+      }
+    });
+    HIDDEN_MILESTONES.forEach(ht => {
+      if (!state.encourage.hiddenUnlocked[ht.id] && ht.check(state, c)) {
+        state.encourage.hiddenUnlocked[ht.id] = true; state.pet.coins += ht.reward;
+        state.encourage.lastTaskReply = `解鎖隱藏里程碑「${ht.title}」！+${ht.reward} 幣`;
+        toast(`🕵️ 解鎖隱藏里程碑「${ht.title}」！+${ht.reward} 幣`);
+      }
+    });
+  }
+
+  function renderPet() {
+    const v = PET_SPECIES[state.pet.variant] ? state.pet.variant : "calico";
+    const info = PET_SPECIES[v], prof = getCurCat(), lv = calcLevel(prof.xp);
+    const name = (prof.customName || "").trim() || info.name;
+    renderPetSVG("petAvatar"); renderPetSVG("petAvatarBig");
+    document.getElementById("homeCatName").textContent = name;
+    document.getElementById("homeCatLv").textContent = `Lv.${lv.level}`;
+    document.getElementById("petBigTitle").textContent = `Lv.${lv.level} ${name}`;
+    document.getElementById("petStageBadge").textContent = STAGE_META[prof.displayStage]?.label || getStageLabel(lv.level);
+    document.getElementById("xpFill").style.width = `${lv.cur}%`;
+    document.getElementById("xpText").textContent = lv.level >= 20 ? "MAX 滿級" : `EXP ${lv.cur} / 100`;
+    document.getElementById("coinText").textContent = `🪙 ${state.pet.coins} 幣`;
+    document.getElementById("streakBadge").textContent = `🔥 連續 ${state.pet.streak} 天`;
+    document.getElementById("makeupCount").textContent = String(state.encourage.makeupVouchers);
+    document.getElementById("v16VoucherInline").textContent = `🎫 補記券 ${state.encourage.makeupVouchers}`;
+    document.getElementById("savedTotalText").textContent = `$${Number(state.encourage.savedTotal || 0).toLocaleString()}`;
+    document.getElementById("savedCountText").textContent = String(state.encourage.savedCount || 0);
+
+    document.querySelectorAll("#petSeriesTabs .pet-系-tab").forEach(b => b.classList.toggle("active", b.dataset.series === petSeriesFilter));
+    const unlockedPets = new Set(state.pet.unlockedPets || ["calico", "white", "black", "tabby"]);
+    const seriesPets = Object.entries(PET_SPECIES).filter(([, sp]) => sp.series === petSeriesFilter);
+    document.getElementById("catVariantBar").innerHTML = seriesPets.map(([key, sp]) => {
+      const ok = unlockedPets.has(key), blv = calcLevel(state.pet.perCat[key]?.xp || 0).level;
+      return `<button class="cat-var-btn ${key === v ? "active" : ""} ${ok ? "" : "locked"}" data-var="${key}">${ok ? `${sp.icon} ${sp.name} Lv.${blv}` : `🔒 ${sp.name} ${sp.cost}幣`}</button>`;
+    }).join("");
+
+    document.getElementById("stageDisplayBar").innerHTML = STAGE_LEVELS.map(sLv => {
+      const ok = (prof.unlockedStages || [1]).includes(sLv);
+      const active = prof.displayStage === sLv;
+      return `<button type="button" class="stage-chip ${ok ? "unlocked" : ""} ${active ? "active" : ""}" data-stage="${sLv}" ${ok ? "" : "disabled"}>${ok ? "" : "🔒 "}${sLv}級${STAGE_META[sLv].label}</button>`;
+    }).join("");
+
+    updateTaskReplyBanner();
+    const c = getCounts();
+    const taskGroups = buildTasksByCategory(c);
+    let anyClaimable = false;
+    document.querySelectorAll("#taskCatTabs .task-cat-tab").forEach(b => {
+      const cat = b.dataset.tcat;
+      b.classList.toggle("active", cat === taskCatFilter);
+      const list = taskGroups[cat] || [];
+      const hasClaim = list.some(t => t.cur >= t.goal && !state.encourage.claimedTasks[t.id]);
+      if (hasClaim) anyClaimable = true;
+      b.classList.toggle("has-claim", hasClaim);
+    });
+    document.querySelector('.drawer-nav-btn[data-tab="pet"]')?.classList.toggle("has-claim", anyClaimable);
+    document.getElementById("btnGoPetFromHome")?.classList.toggle("has-claim", anyClaimable);
+    document.getElementById("btnQuickPet")?.classList.toggle("has-claim", anyClaimable);
+    const tasks = taskGroups[taskCatFilter] || taskGroups.coop;
+    document.getElementById("v16TaskList").innerHTML = tasks.map(t => {
+      const done = t.cur >= t.goal, claimed = Boolean(state.encourage.claimedTasks[t.id]);
+      return `<div class="v16-task-row ${done ? "done" : ""}"><div style="flex:1;"><div style="font-size:13px;font-weight:800;">${t.title}</div><div class="v16-task-bar"><div class="v16-task-fill" style="width:${Math.min(100,Math.round((t.cur/t.goal)*100))}%"></div></div><div class="hint">${Math.min(t.cur,t.goal)}/${t.goal} · 🪙${t.reward}</div></div><button class="btn sm ${done && !claimed ? "primary" : ""}" data-claim-task="${t.id}" data-claim-rw="${t.reward}" ${(!done || claimed) ? "disabled" : ""}>${claimed ? "已領取" : (done ? "領獎" : "進行中")}</button></div>`;
+    }).join("");
+
+    const allMsCards = [
+      ...MILESTONES.map(ms => {
+        const ok = state.encourage.unlockedMilestones.includes(ms.id) || ms.check(c, state);
+        return `<div class="v16-ms-badge ${ok ? "unlocked" : ""}"><div>${ok ? "🏆" : "🔒"} ${ms.label}</div><div style="font-size:10px;opacity:.8;">${ms.req}</div></div>`;
+      }),
+      ...HIDDEN_MILESTONES.map(ht => {
+        const ok = Boolean(state.encourage.hiddenUnlocked[ht.id]);
+        return `<div class="v16-ms-badge ${ok ? "unlocked" : ""}"><div>${ok ? "🕵️" : "🔒"} ${ok ? ht.title : "隱藏里程碑"}</div><div style="font-size:10px;opacity:.8;">${ok ? `+${ht.reward}幣` : "未解鎖"}</div></div>`;
+      })
+    ];
+    const msTotalPages = Math.max(1, Math.ceil(allMsCards.length / MS_PAGE_SIZE));
+    if (msPage > msTotalPages) msPage = msTotalPages;
+    if (msPage < 1) msPage = 1;
+    const msStart = (msPage - 1) * MS_PAGE_SIZE;
+    document.getElementById("v16MilestoneGrid").innerHTML = allMsCards.slice(msStart, msStart + MS_PAGE_SIZE).join("");
+    document.getElementById("msPageInfo").textContent = `第 ${msPage} / ${msTotalPages} 頁`;
+    document.getElementById("msCountHint").textContent = `共 ${allMsCards.length} 項`;
+    document.getElementById("btnMsPrev").disabled = msPage <= 1;
+    document.getElementById("btnMsNext").disabled = msPage >= msTotalPages;
+
+    const eq = normalizeStack(prof.equipped), eqSet = new Set([...eq.acc, ...eq.toy, ...eq.bed, ...eq.bg, ...eq.exclusive]);
+    const filteredShop = SHOP_ITEMS.filter(it => {
+      if (it.owner && it.owner !== v) return false;
+      if (shopFilter === "shared") return it.group === "shared";
+      if (shopFilter === "exclusive") return it.group === "exclusive";
+      if (shopFilter === "nest") return it.group === "nest";
+      return true;
+    });
+    const totalPages = Math.max(1, Math.ceil(filteredShop.length / SHOP_PAGE_SIZE));
+    if (shopPage > totalPages) shopPage = totalPages;
+    const pageItems = filteredShop.slice((shopPage - 1) * SHOP_PAGE_SIZE, shopPage * SHOP_PAGE_SIZE);
+    document.getElementById("shopPageInfo").textContent = `第 ${shopPage} / ${totalPages} 頁`;
+    document.getElementById("shopCountHint").textContent = `共 ${filteredShop.length} 項`;
+    document.getElementById("btnShopPrev").disabled = shopPage <= 1;
+    document.getElementById("btnShopNext").disabled = shopPage >= totalPages;
+    document.getElementById("shopGrid").innerHTML = pageItems.map(item => {
+      const unlocked = state.pet.unlocked.includes(item.id), isOn = eqSet.has(item.id);
+      const tag = item.group === "nest" ? (item.owner ? `${info.name}窩` : "共用窩/景") : (item.owner ? `${info.name}專屬` : "共用");
+      return `<div class="shop-item ${isOn ? "equipped" : ""}"><div style="font-weight:800;">${item.name}</div><div class="hint">${tag} · ${unlocked ? (isOn ? "疊加穿戴中" : "已解鎖") : `🪙 ${item.cost} 幣`}</div><button class="btn sm ${isOn ? "" : "primary"}" data-shop="${item.id}">${isOn ? "卸下" : (unlocked ? "疊加穿戴" : "解鎖")}</button></div>`;
+    }).join("");
+  }
+
+  function getLedgerCategories(ledgerId) {
+    const list = state.customCategories?.[ledgerId];
+    return Array.isArray(list) && list.length ? list : (LEDGER_CATEGORIES[ledgerId] || LEDGER_CATEGORIES.shared);
+  }
+  function renderLedgerNamesUI() {
+    const names = { ...DEFAULT_LEDGER_NAMES, ...(state.ledgerNames || {}) };
+    const sel = document.getElementById("ledgerSelect");
+    if (sel) {
+      Array.from(sel.options).forEach(opt => { if (names[opt.value]) opt.textContent = names[opt.value]; });
+    }
+    const mgrSel = document.getElementById("catMgrLedgerSelect");
+    if (mgrSel) {
+      const cur = mgrSel.value || state.ledger;
+      mgrSel.innerHTML = Object.keys(DEFAULT_LEDGER_NAMES).map(k => `<option value="${k}">${names[k]}</option>`).join("");
+      mgrSel.value = cur;
+    }
+    const i1 = document.getElementById("ledgerNameShared"); if (i1) i1.value = names.shared;
+    const i2 = document.getElementById("ledgerNameStudio"); if (i2) i2.value = names.studio;
+    const i3 = document.getElementById("ledgerNameHusband"); if (i3) i3.value = names.personal_husband;
+    const i4 = document.getElementById("ledgerNameWife"); if (i4) i4.value = names.personal_wife;
+  }
+  function renderCatMgr() {
+    const mgrSel = document.getElementById("catMgrLedgerSelect");
+    const ledgerId = (mgrSel && mgrSel.value) || state.ledger;
+    const cats = getLedgerCategories(ledgerId);
+    const box = document.getElementById("catMgrList");
+    if (!box) return;
+    box.innerHTML = cats.map((c, idx) => `
+      <div class="alias-row">
+        <span><b>${c}</b></span>
+        <div class="item-actions">
+          <button class="btn sm" type="button" data-edit-cat-idx="${idx}">編輯</button>
+          <button class="btn sm danger" type="button" data-del-cat-idx="${idx}">刪</button>
+        </div>
+      </div>`).join("");
+  }
+  function renderDraft() {
+    const cats = getLedgerCategories(state.ledger);
+    if (!cats.includes(draft.category)) draft.category = cats[0];
+    document.getElementById("amountDisplay").textContent = `$${Number(draft.amount || 0).toLocaleString()}`;
+    document.getElementById("btnTypeExpense").classList.toggle("active", draft.type === "expense");
+    document.getElementById("btnTypeIncome").classList.toggle("active", draft.type === "income");
+    document.getElementById("catGrid").innerHTML = cats.map(c => `<button class="cat-chip ${draft.category === c ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+  }
+
+  function prepCanvasDpr_(canvas, logicalW, logicalH) {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (canvas.width !== Math.round(logicalW * dpr) || canvas.height !== Math.round(logicalH * dpr)) {
+      canvas.width = Math.round(logicalW * dpr);
+      canvas.height = Math.round(logicalH * dpr);
+    }
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: logicalW, h: logicalH };
+  }
+  function drawPie(canvas, legendEl, catMap) {
+    const { ctx, w, h } = prepCanvasDpr_(canvas, 520, 220);
+    ctx.clearRect(0, 0, w, h);
+    const entries = Object.entries(catMap).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const total = entries.reduce((s, [, v]) => s + v, 0);
+    if (!entries.length || total <= 0) {
+      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 15px sans-serif"; ctx.textAlign = "center";
+      ctx.fillText("此區間尚無資料", w / 2, h / 2); legendEl.innerHTML = ""; return;
+    }
+    let start = -Math.PI / 2; legendEl.innerHTML = "";
+    entries.forEach(([cat, val], i) => {
+      const color = PIE_COLORS[i % PIE_COLORS.length], slice = (val / total) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.arc(w / 2, h / 2, Math.min(w, h) * 0.38, start, start + slice); ctx.closePath();
+      ctx.fillStyle = color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#fff"; ctx.stroke();
+      start += slice;
+      legendEl.innerHTML += `<span class="legend-item"><span class="legend-dot" style="background:${color}"></span>${cat} $${val.toLocaleString()} (${((val/total)*100).toFixed(1)}%)</span>`;
+    });
+  }
+  function drawLine(canvas, primary, overlay, legendEl, pLabel, oLabel) {
+    const { ctx, w, h } = prepCanvasDpr_(canvas, 520, 220);
+    ctx.clearRect(0, 0, w, h);
+    const padL = 54, padR = 16, padT = 18, padB = 34, plotW = w - padL - padR, plotH = h - padT - padB;
+    const maxVal = Math.max(100, ...primary.map(s => s.value), ...(overlay ? overlay.map(s => s.value) : []));
+    ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+      ctx.fillStyle = "#64748b"; ctx.font = "11px sans-serif"; ctx.textAlign = "right";
+      ctx.fillText(`$${Math.round(maxVal * (1 - i / 4)).toLocaleString()}`, padL - 6, y + 4);
+    }
+    const toPts = arr => arr.map((s, i) => ({ x: padL + (arr.length === 1 ? plotW / 2 : (plotW * i) / (arr.length - 1)), y: padT + plotH * (1 - s.value / maxVal), label: s.label }));
+    if (overlay && overlay.length) {
+      const oPts = toPts(overlay);
+      ctx.save(); ctx.beginPath(); oPts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2.4; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.restore();
+    }
+    const pts = toPts(primary);
+    ctx.beginPath(); pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.strokeStyle = "#0f766e"; ctx.lineWidth = 3; ctx.stroke();
+    const step = Math.ceil(pts.length / 7);
+    pts.forEach((p, i) => {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 3.6, 0, Math.PI * 2); ctx.fillStyle = "#0f766e"; ctx.fill();
+      if (i % step === 0 || i === pts.length - 1) { ctx.fillStyle = "#475569"; ctx.font = "11px sans-serif"; ctx.textAlign = "center"; ctx.fillText(p.label, p.x, h - 10); }
+    });
+    legendEl.innerHTML = overlay
+      ? `<span class="legend-item"><span class="legend-line"></span>${pLabel}</span><span class="legend-item"><span class="legend-line dashed"></span>${oLabel}</span>`
+      : `<span class="legend-item"><span class="legend-line"></span>${pLabel}</span>`;
+  }
+
+  function renderStatsView() {
+    const base = parseLocalDate(document.getElementById("statsDateInput").value);
+    const type = document.getElementById("statsTypeSelect").value || "expense";
+    const y = base.getFullYear(), m = base.getMonth(), dStr = fmtDate(base), mStr = dStr.slice(0, 7), yStr = String(y);
+    const wk = getWeekRange(base), ws = fmtDate(wk.start), we = fmtDate(wk.end);
+    const active = state.txs.filter(t => !t.deleted && t.ledger_id === state.ledger && t.type === type).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+
+    let periodTxs = [], label = "", avgDiv = 1, avgLabel = "筆均", detailTitle = "", mergedRows = [];
+    if (statsGran === "day") {
+      periodTxs = active.filter(t => (t.created_at || "").slice(0, 10) === dStr);
+      label = `${dStr} 日${type === "expense" ? "支出" : "收入"}`; avgDiv = Math.max(1, periodTxs.length); avgLabel = "當日筆均"; detailTitle = "日逐筆明細";
+    } else if (statsGran === "week") {
+      periodTxs = active.filter(t => { const ds = (t.created_at || "").slice(0, 10); return ds >= ws && ds <= we; });
+      label = `${ws.slice(5)}~${we.slice(5)} 週`; avgDiv = 7; avgLabel = "週日均"; detailTitle = "日合併明細";
+      for (let i = 6; i >= 0; i--) {
+        const dt = new Date(wk.start); dt.setDate(wk.start.getDate() + i); const k = fmtDate(dt);
+        const items = periodTxs.filter(t => (t.created_at || "").slice(0, 10) === k);
+        if (items.length) mergedRows.push({ title: `${k}（週${"日一二三四五六"[dt.getDay()]}）`, sub: `${items.length} 筆合併`, amt: items.reduce((s, t) => s + Number(t.amount || 0), 0) });
+      }
+    } else if (statsGran === "month") {
+      periodTxs = active.filter(t => (t.created_at || "").slice(0, 7) === mStr);
+      label = `${mStr} 月`; avgDiv = new Date(y, m + 1, 0).getDate(); avgLabel = "月日均"; detailTitle = "週合併明細";
+      const map = new Map();
+      periodTxs.forEach(t => {
+        const wr = getWeekRange(parseLocalDate((t.created_at || "").slice(0, 10)));
+        const k = `${fmtDate(wr.start)}~${fmtDate(wr.end)}`;
+        if (!map.has(k)) map.set(k, { count: 0, amt: 0, text: `${fmtDate(wr.start).slice(5)} ~ ${fmtDate(wr.end).slice(5)}` });
+        const cur = map.get(k); cur.count += 1; cur.amt += Number(t.amount || 0);
+      });
+      mergedRows = [...map.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([, v]) => ({ title: `週區間 ${v.text}`, sub: `${v.count} 筆合併`, amt: v.amt }));
+    } else {
+      periodTxs = active.filter(t => (t.created_at || "").slice(0, 4) === yStr);
+      label = `${yStr} 年`; avgDiv = 12; avgLabel = "年月均"; detailTitle = "月合併明細";
+      for (let mo = 12; mo >= 1; mo--) {
+        const k = `${yStr}-${String(mo).padStart(2, "0")}`;
+        const items = periodTxs.filter(t => (t.created_at || "").slice(0, 7) === k);
+        if (items.length) mergedRows.push({ title: `${k} 月份彙總`, sub: `${items.length} 筆合併`, amt: items.reduce((s, t) => s + Number(t.amount || 0), 0) });
+      }
+    }
+
+    const total = periodTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
+    document.getElementById("stLabelMain").textContent = label;
+    document.getElementById("stValMain").textContent = `$${total.toLocaleString()}`;
+    document.getElementById("stLabelAvg").textContent = avgLabel;
+    document.getElementById("stValAvg").textContent = `$${Math.round(total / avgDiv).toLocaleString()}`;
+    document.getElementById("stValCount").textContent = String(periodTxs.length);
+
+    document.getElementById("v35DetailTitle").textContent = detailTitle;
+    const dList = document.getElementById("v35PeriodTxList");
+    if (statsGran === "day") {
+      document.getElementById("v35DetailCount").textContent = `${periodTxs.length} 筆`;
+      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${t.note || t.category} <span class="badge">${t.category}</span></div><div class="tx-sub">${(t.created_at || "").replace("T", " ").slice(0, 16)}</div></div><div class="tx-amt ${t.type}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
+    } else {
+      document.getElementById("v35DetailCount").textContent = `${mergedRows.length} 組`;
+      dList.innerHTML = mergedRows.length ? mergedRows.map(r => `<div class="tx-item"><div><div class="tx-title">${r.title}</div><div class="tx-sub">${r.sub}</div></div><div class="tx-amt ${type}">${type === "expense" ? "-" : "+"}$${r.amt.toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">此區間尚無明細</div>';
+    }
+
+    let cmpTitle = "", cmpSub = "", curAmt = 0, prevAmt = 0;
+    if (statsGran === "day") {
+      const yDt = new Date(base); yDt.setDate(base.getDate() - 1); const yKey = fmtDate(yDt);
+      cmpTitle = "日比較"; cmpSub = `${dStr.slice(5)} vs 昨日 (${yKey.slice(5)})`; curAmt = sumRange(type, dStr, dStr); prevAmt = sumRange(type, yKey, yKey);
+    } else if (statsGran === "week") {
+      const pS = new Date(wk.start); pS.setDate(wk.start.getDate() - 7); const pE = new Date(wk.end); pE.setDate(wk.end.getDate() - 7);
+      cmpTitle = "週比較"; cmpSub = "本週 vs 上週"; curAmt = sumRange(type, ws, we); prevAmt = sumRange(type, fmtDate(pS), fmtDate(pE));
+    } else if (statsGran === "month") {
+      cmpTitle = "月比較"; cmpSub = "本月 vs 上月";
+      curAmt = sumRange(type, fmtDate(new Date(y, m, 1)), fmtDate(new Date(y, m + 1, 0)));
+      prevAmt = sumRange(type, fmtDate(new Date(y, m - 1, 1)), fmtDate(new Date(y, m, 0)));
+    } else {
+      cmpTitle = "年比較"; cmpSub = `${y} 年 vs ${y - 1} 年`;
+      curAmt = sumRange(type, `${y}-01-01`, `${y}-12-31`); prevAmt = sumRange(type, `${y - 1}-01-01`, `${y - 1}-12-31`);
+    }
+    const cmp = formatDelta(curAmt, prevAmt);
+    document.getElementById("cmpCardTitle").textContent = cmpTitle;
+    document.getElementById("cmpSubLabel").textContent = cmpSub;
+    document.getElementById("cmpMainVal").textContent = `$${curAmt.toLocaleString()}`;
+    const dEl = document.getElementById("cmpDeltaText");
+    dEl.textContent = `${cmp.text}（前期 $${prevAmt.toLocaleString()}）`; dEl.className = `d ${cmp.cls}`;
+
+    const catMap = {};
+    periodTxs.forEach(t => { catMap[t.category || "其他"] = (catMap[t.category || "其他"] || 0) + Number(t.amount || 0); });
+    drawPie(document.getElementById("pieChart"), document.getElementById("pieLegend"), catMap);
+
+    let primary = [], overlay = null, lineTitle = "", lineSub = "", pLbl = "本期", oLbl = "去年同期";
+    if (statsGran === "day") {
+      lineTitle = "近 14 日走勢曲線圖"; lineSub = "每日金額"; pLbl = "近 14 日";
+      for (let i = 13; i >= 0; i--) { const dt = new Date(base); dt.setDate(base.getDate() - i); const k = fmtDate(dt); primary.push({ label: k.slice(5), value: sumRange(type, k, k) }); }
+    } else if (statsGran === "week") {
+      lineTitle = "近 14 週走勢曲線圖"; lineSub = "每週金額"; pLbl = "近 14 週";
+      for (let i = 13; i >= 0; i--) { const sDt = new Date(wk.start); sDt.setDate(wk.start.getDate() - i * 7); const eDt = new Date(sDt); eDt.setDate(sDt.getDate() + 6); primary.push({ label: fmtDate(sDt).slice(5), value: sumRange(type, fmtDate(sDt), fmtDate(eDt)) }); }
+    } else if (statsGran === "month") {
+      lineTitle = "近 14 月走勢曲線圖（套疊去年同期）"; lineSub = "實線：近 14 月｜虛線：去年同期"; pLbl = "近 14 月"; oLbl = "去年同期"; overlay = [];
+      for (let i = 13; i >= 0; i--) {
+        const dt = new Date(y, m - i, 1), cy = dt.getFullYear(), cm = dt.getMonth();
+        primary.push({ label: `${String(cy).slice(2)}/${cm + 1}`, value: sumRange(type, fmtDate(new Date(cy, cm, 1)), fmtDate(new Date(cy, cm + 1, 0))) });
+        overlay.push({ label: `${String(cy - 1).slice(2)}/${cm + 1}`, value: sumRange(type, fmtDate(new Date(cy - 1, cm, 1)), fmtDate(new Date(cy - 1, cm + 1, 0))) });
+      }
+    } else {
+      lineTitle = `${y} 年累計走勢曲線圖（套疊 ${y - 1} 年累計）`; lineSub = "實線：今年累計｜虛線：去年累計"; pLbl = `${y} 年累計`; oLbl = `${y - 1} 年累計`; overlay = [];
+      let curAcc = 0, prevAcc = 0;
+      for (let mo = 0; mo < 12; mo++) {
+        curAcc += sumRange(type, fmtDate(new Date(y, mo, 1)), fmtDate(new Date(y, mo + 1, 0)));
+        prevAcc += sumRange(type, fmtDate(new Date(y - 1, mo, 1)), fmtDate(new Date(y - 1, mo + 1, 0)));
+        primary.push({ label: `${mo + 1}月`, value: curAcc }); overlay.push({ label: `${mo + 1}月`, value: prevAcc });
+      }
+    }
+    document.getElementById("lineChartTitle").textContent = lineTitle;
+    document.getElementById("lineChartSub").textContent = lineSub;
+    drawLine(document.getElementById("lineChart"), primary, overlay, document.getElementById("lineLegend"), pLbl, oLbl);
+  }
+
+  function getMergedCalEvents() {
+    const todoEvents = state.todos.filter(t => t.syncCal && t.date).map(t => ({
+      id: t.id, title: `${t.done ? "✓ " : "📌 "}${t.title}`, start: `${t.date}T${t.time || "09:00"}:00`, time: t.time || "09:00", source: "todo"
+    }));
+    const localEvents = state.calEvents.map(e => ({
+      ...e, start: `${e.date}T${e.time || "09:00"}:00`, time: e.time || "09:00", source: "local"
+    }));
+    return [...todoEvents, ...localEvents, ...remoteCalEvents];
+  }
+
+  function renderTodoLists() {
+    const labelMap = { shopping: "🛒 採購", settle: "💸 待結算", reminder: "🔔 帳單", memo: "📝 待辦" };
+    document.getElementById("calTodoListBox").innerHTML = state.todos.length
+      ? state.todos.map(m => `
+        <div class="v29-memo-row ${m.done ? "done" : ""}">
+          <label style="display:flex;align-items:center;gap:7px;flex:1;min-width:0;cursor:pointer;">
+            <input type="checkbox" data-todo-toggle="${m.id}" ${m.done ? "checked" : ""} />
+            <span><b>${labelMap[m.cat] || "📝"}</b> ${m.title} <span class="hint">(${m.date || ""} ${m.time || ""})</span></span>
+          </label>
+          <div class="item-actions">
+            <button class="btn sm" data-edit-todo="${m.id}">編輯</button>
+            <button class="btn sm danger" data-todo-del="${m.id}">刪</button>
+          </div>
+        </div>`).join("")
+      : '<div class="hint" style="text-align:center;">目前沒有待辦事項</div>';
+    const pending = state.todos.filter(m => !m.done);
+    document.getElementById("v37UpcomingCount").textContent = `${pending.length} 項`;
+    document.getElementById("v37UpcomingChips").innerHTML = pending.length
+      ? pending.map(m => `<button type="button" class="v37-upcoming-chip" data-todo-toggle="${m.id}">✓ ${m.title}</button>`).join("")
+      : '<span class="hint">目前沒有未完成待辦</span>';
+  }
+
+  function renderCalGrid() {
+    const grid = document.getElementById("v37CalGrid");
+    const sel = (document.getElementById("v33CalViewDate").value || todayStr()).slice(0, 10);
+    const base = parseLocalDate(sel), dows = ["日", "一", "二", "三", "四", "五", "六"];
+    const events = getMergedCalEvents(), cells = [];
+    if (v37CalMode === "week") {
+      const wk = getWeekRange(base);
+      for (let i = 0; i < 7; i++) { const dt = new Date(wk.start); dt.setDate(wk.start.getDate() + i); cells.push({ dt, muted: false }); }
+    } else {
+      const first = new Date(base.getFullYear(), base.getMonth(), 1), start = new Date(first);
+      start.setDate(first.getDate() - first.getDay());
+      for (let i = 0; i < 42; i++) { const dt = new Date(start); dt.setDate(start.getDate() + i); cells.push({ dt, muted: dt.getMonth() !== base.getMonth() }); }
+    }
+    grid.innerHTML = dows.map(d => `<div class="v37-cal-dow">${d}</div>`).join("") + cells.map(({ dt, muted }) => {
+      const ds = fmtDate(dt), dayEvs = events.filter(x => String(x.start || "").slice(0, 10) === ds);
+      const chips = dayEvs.slice(0, 2).map(ev => {
+        const tm = ev.time || String(ev.start || "").slice(11, 16) || "";
+        return `<span class="v37-cal-dot">${v37CalMode === "week" && tm ? tm + " " : ""}${ev.title}</span>`;
+      }).join("");
+      return `<button type="button" class="v37-cal-cell ${muted ? "muted" : ""} ${ds === sel ? "selected" : ""}" data-v37-date="${ds}"><span class="v37-cal-day">${dt.getDate()}</span>${chips}</button>`;
+    }).join("");
+    const dayList = events.filter(x => String(x.start || "").slice(0, 10) === sel);
+    document.getElementById("v33CalPageList").innerHTML = dayList.length
+      ? dayList.map(ev => {
+        const editBtn = ev.source === "local" ? `<button class="btn sm" data-edit-cal="${ev.id}">編輯</button>` : (ev.source === "todo" ? `<button class="btn sm" data-edit-todo="${ev.id}">編輯</button>` : "");
+        return `<div class="v28-cal-event-row"><span><b>${ev.title}</b></span><div class="item-actions"><span class="badge">${ev.time || String(ev.start || "").slice(11, 16) || "全天"}</span>${editBtn}</div></div>`;
+      }).join("")
+      : '<div class="hint">此日尚無行事曆事件</div>';
+  }
+
+  function mountCalTodoDisplayToHome() {
+    const card = document.getElementById("calTodoDisplayCard"), host = document.getElementById("homeCalTodoDisplayHost");
+    if (card && host && card.parentElement !== host) host.appendChild(card);
+  }
+  function unmountCalTodoDisplayFromHome() {
+    const card = document.getElementById("calTodoDisplayCard"), sec = document.getElementById("view-caltodo");
+    if (card && sec && card.parentElement !== sec) sec.appendChild(card);
+  }
+  function jumpToHomeCalTodo(notifyMsg = "已帶入首頁行事曆與待辦輸入") {
+    document.querySelectorAll(".drawer-nav-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "record"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.getElementById("view-record")?.classList.add("active");
+    document.querySelectorAll("#v32HomeTabs .v34-pill").forEach(x => x.classList.toggle("active", x.dataset.hpane === "caltodo"));
+    document.querySelectorAll(".v32-pane").forEach(p => p.classList.toggle("active", p.id === "v32-pane-caltodo"));
+    mountCalTodoDisplayToHome(); renderCalGrid(); renderTodoLists();
+    const pill = document.querySelector('.v34-pill[data-hpane="caltodo"]');
+    if (pill) { pill.classList.remove("pulse-hint"); void pill.offsetWidth; pill.classList.add("pulse-hint"); setTimeout(() => pill.classList.remove("pulse-hint"), 900); }
+    setTimeout(() => document.getElementById("homeCalTodoTitle")?.focus(), 60);
+    toast(notifyMsg);
+  }
+
+  function openEditModal(kind, id, extra) {
+    const extraBox = document.getElementById("editTodoExtraFields");
+    if (kind === "cat") {
+      const ledgerId = extra?.ledgerId || state.ledger;
+      const idx = Number(extra?.idx ?? -1);
+      const list = getLedgerCategories(ledgerId);
+      const oldName = list[idx];
+      if (!oldName) return;
+      editingTarget = { kind: "cat", ledgerId, idx, oldName };
+      document.getElementById("editModalTitle").textContent = "編輯記帳類別";
+      document.getElementById("editItemTitle").value = oldName;
+      if (extraBox) extraBox.style.display = "none";
+    } else if (kind === "todo") {
+      const item = state.todos.find(x => x.id === id); if (!item) return;
+      editingTarget = { kind: "todo", id };
+      document.getElementById("editModalTitle").textContent = "編輯待辦事項";
+      document.getElementById("editItemTitle").value = item.title || "";
+      document.getElementById("editItemDate").value = item.date || todayStr();
+      document.getElementById("editItemTime").value = item.time || "09:00";
+      document.getElementById("editItemCat").value = item.cat || "memo";
+      document.getElementById("editItemNote").value = item.note || "";
+      if (extraBox) extraBox.style.display = "flex";
+    } else {
+      const ev = state.calEvents.find(x => x.id === id); if (!ev) return;
+      editingTarget = { kind: "cal", id };
+      document.getElementById("editModalTitle").textContent = "編輯行事曆事件";
+      document.getElementById("editItemTitle").value = ev.title || "";
+      document.getElementById("editItemDate").value = ev.date || todayStr();
+      document.getElementById("editItemTime").value = ev.time || "09:00";
+      document.getElementById("editItemCat").value = ev.kind || "event";
+      document.getElementById("editItemNote").value = ev.description || "";
+      if (extraBox) extraBox.style.display = "flex";
+    }
+    document.getElementById("editModalBackdrop").classList.add("open");
+  }
+
+  function miaoJsonp(url, timeoutMs = 12000) {
+    return new Promise((resolve, reject) => {
+      const cb = "__miao_cb_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      const s = document.createElement("script");
+      const timer = setTimeout(() => { cleanup(); reject(new Error("timeout")); }, timeoutMs);
+      function cleanup() { clearTimeout(timer); try { delete window[cb]; } catch {} s.remove(); }
+      window[cb] = d => { cleanup(); resolve(d); };
+      s.onerror = () => { cleanup(); reject(new Error("network")); };
+      s.src = url + (url.includes("?") ? "&" : "?") + "callback=" + cb;
+      document.head.appendChild(s);
+    });
+  }
+  async function postGas(payload) {
+    const url = (state.syncConfig.gasUrl || "").trim(); if (!url) return false;
+    await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ key: state.syncConfig.sharedKey || "", ...payload }) });
+    return true;
+  }
+  async function syncToCloud(showToast = true) {
+    const url = (state.syncConfig.gasUrl || "").trim(); if (!url) { if (showToast) toast("請先到設定填入 GAS 網址"); return; }
+    if (syncInFlight) return; syncInFlight = true;
+    const badge = document.getElementById("syncBadge"); badge.textContent = "同步中…"; badge.className = "badge syncing";
+    try {
+      const snap = [...state.pendingQueue]; await postGas({ transactions: snap });
+      if (snap.length && state.syncConfig.sharedKey) {
+        await new Promise(r => setTimeout(r, 900));
+        const ver = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
+        if (ver && ver.ok && Array.isArray(ver.items)) {
+          const ack = new Set(ver.items.map(x => String(x.tx_id)));
+          state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
+        }
+      }
+      state.lastSync = new Date().toISOString(); saveState();
+      if (showToast) toast("同步完成");
+    } catch { saveState(); if (showToast) toast("同步尚未確認，已保留佇列"); }
+    finally { syncInFlight = false; }
+  }
+  async function pullRemoteTxs() {
+    const url = (state.syncConfig.gasUrl || "").trim(); if (!url || !state.syncConfig.sharedKey) return;
+    try {
+      const data = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
+      if (data && data.ok && Array.isArray(data.items)) {
+        const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
+        data.items.forEach(item => {
+          const id = String(item.tx_id || "");
+          if (!id) return;
+          const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
+          const cur = map.get(id);
+          if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
+        });
+        state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+        const remoteMap = new Map(data.items.map(x => [String(x.tx_id), x]));
+        state.pendingQueue = state.pendingQueue.filter(q => {
+          const r = remoteMap.get(String(q.tx_id));
+          return !(r && String(r.updated_at || "") >= String(q.updated_at || ""));
+        });
+        saveState(); renderStatsView(); renderPet();
+      }
+    } catch {}
+  }
+  async function pullRemoteCal(dateStr) {
+    const url = (state.syncConfig.gasUrl || "").trim(); if (!url || !state.syncConfig.sharedKey) return;
+    try {
+      const data = await miaoJsonp(`${url}?action=cal_events&date=${encodeURIComponent(dateStr)}&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
+      if (data && data.ok && Array.isArray(data.events)) {
+        remoteCalEvents = data.events.map(ev => ({ ...ev, time: String(ev.start || "").slice(11, 16) }));
+        document.getElementById("v28CalStatus").textContent = `${dateStr} 共 ${remoteCalEvents.length} 筆雲端行程`;
+        document.getElementById("v28CalEventList").innerHTML = remoteCalEvents.map(ev => `<div class="v28-cal-event-row"><span>${ev.title}</span><span class="badge">${ev.time || "全天"}</span></div>`).join("");
+        renderCalGrid();
+      }
+    } catch { document.getElementById("v28CalStatus").textContent = "無法讀取雲端行事曆，已顯示本機與待辦事件。"; }
+  }
+
+  function parseVoiceIntoDraft(text) {
+    const clean = String(text || "").trim(); if (!clean) return;
+    if (/撤銷上一筆/.test(clean)) {
+      const idx = state.txs.findIndex(t => !t.deleted && t.ledger_id === state.ledger);
+      if (idx >= 0) { state.txs[idx].deleted = true; state.txs[idx].updated_at = new Date().toISOString(); enqueuePendingTx_(state.txs[idx]); saveState(); renderStatsView(); toast("已撤銷上一筆"); }
+      return;
+    }
+    const allAmts = [...clean.matchAll(/(\d[\d,]*)/g)].map(m => Number(m[1].replace(/,/g, "")));
+    if (allAmts.length) draft.amount = allAmts[0];
+    if (allAmts.length > 1) toast(`偵測到 ${allAmts.length} 組金額，已帶入第一筆 $${allAmts[0]}`);
+    for (const [k, cat] of Object.entries(state.aliases || {})) { if (clean.includes(k)) { draft.category = cat; break; } }
+    draft.note = clean; document.getElementById("noteInput").value = clean; renderDraft();
+  }
+
+  // ===== 全螢幕雙區手寫畫布邏輯 =====
+  function setupHwCanvas(canvasId, strokesArr) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
+    }
+    function redraw() {
+      const rect = canvas.getBoundingClientRect();
+      ctx.clearRect(0, 0, rect.width, rect.height);
+      ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0f172a";
+      strokesArr.forEach(st => {
+        if (st.length < 2) return;
+        ctx.beginPath(); ctx.moveTo(st[0].x, st[0].y);
+        for (let i = 1; i < st.length; i++) ctx.lineTo(st[i].x, st[i].y);
+        ctx.stroke();
+      });
+    }
+    let drawing = false;
+    const getPos = e => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    canvas.addEventListener("pointerdown", e => {
+      e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+      drawing = true; strokesArr.push([getPos(e)]); redraw();
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!drawing) return;
+      strokesArr[strokesArr.length - 1].push(getPos(e)); redraw();
+    });
+    const endDraw = () => { if (drawing) { drawing = false; updateHwPreview(); } };
+    canvas.addEventListener("pointerup", endDraw);
+    canvas.addEventListener("pointercancel", endDraw);
+    canvas.addEventListener("touchstart", e => e.preventDefault(), { passive: false });
+    canvas.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+    return { resize, redraw };
+  }
+  const hwItemCtrl = setupHwCanvas("hwItemCanvas", hwStrokesItem);
+  const hwAmtCtrl = setupHwCanvas("hwAmtCanvas", hwStrokesAmt);
+
+  function updateHwPreview() {
+    const itemInput = document.getElementById("hwSysInput");
+    const itemVal = (itemInput?.value || draft.note || "").trim();
+    document.getElementById("hwPreviewItem").textContent = itemVal ? `品項：${itemVal}` : `品項：已繪製 ${hwStrokesItem.length} 筆`;
+    document.getElementById("hwPreviewAmt").textContent = `$${Number(hwDraftAmt || draft.amount || 0).toLocaleString()}`;
+    const cands = Object.keys(state.aliases || {}).slice(0, 8);
+    document.getElementById("hwCandBar").innerHTML = cands.map(w => `<button type="button" class="hw-chip ${itemVal === w ? "active" : ""}" data-hw-cand="${w}">${w}</button>`).join("");
+  }
+  function openHwOverlay(targetId) {
+    drawTargetId = targetId || "noteInput";
+    hwDraftAmt = Number(draft.amount || 0);
+    document.getElementById("hwOverlay").classList.add("open");
+    requestAnimationFrame(() => { hwItemCtrl?.resize(); hwAmtCtrl?.resize(); updateHwPreview(); });
+  }
+  document.getElementById("hwCandBar").onclick = e => {
+    const b = e.target.closest("[data-hw-cand]"); if (!b) return;
+    const w = b.dataset.hwCand;
+    draft.note = w;
+    if (state.aliases[w]) draft.category = state.aliases[w];
+    if (document.getElementById(drawTargetId || "noteInput")) document.getElementById(drawTargetId || "noteInput").value = w;
+    updateHwPreview(); renderDraft();
+  };
+  document.getElementById("hwMiniKeys").onclick = e => {
+    const b = e.target.closest("[data-hk]"); if (!b) return;
+    const k = b.dataset.hk;
+    if (k === "100") hwDraftAmt += 100;
+    else if (k === "50") hwDraftAmt += 50;
+    else if (k === "00") hwDraftAmt = Math.min(99999999, hwDraftAmt * 100);
+    else if (k === "back") hwDraftAmt = Math.floor(hwDraftAmt / 10);
+    else if (k === "clear") hwDraftAmt = 0;
+    else if (k === "parse") toast("已重新整理手寫預覽");
+    updateHwPreview();
+  };
+  document.getElementById("btnHwUndo").onclick = () => {
+    if (hwStrokesAmt.length) { hwStrokesAmt.pop(); hwAmtCtrl?.redraw(); }
+    else if (hwStrokesItem.length) { hwStrokesItem.pop(); hwItemCtrl?.redraw(); }
+    updateHwPreview();
+  };
+  document.getElementById("btnHwClear").onclick = () => {
+    hwStrokesItem.length = 0; hwStrokesAmt.length = 0;
+    hwItemCtrl?.redraw(); hwAmtCtrl?.redraw();
+    updateHwPreview();
+  };
+  document.getElementById("btnHwClose").onclick = () => document.getElementById("hwOverlay").classList.remove("open");
+  document.getElementById("btnHwDone").onclick = () => {
+    if (hwDraftAmt > 0) draft.amount = hwDraftAmt;
+    const hwVal = (document.getElementById("hwSysInput")?.value || "").trim();
+    if (hwVal) {
+      if (drawTargetId && drawTargetId !== "noteInput") {
+        const tEl = document.getElementById(drawTargetId);
+        if (tEl) tEl.value = hwVal;
+      } else {
+        parseVoiceIntoDraft(hwVal);
+      }
+    }
+    renderDraft();
+    document.getElementById("hwOverlay").classList.remove("open");
+    const strokeNote = (hwStrokesItem.length || hwStrokesAmt.length) ? `（含 ${hwStrokesItem.length + hwStrokesAmt.length} 筆畫）` : "";
+    toast(`已帶入塗鴉內容與金額${strokeNote}`);
+  };
+
+  // 事件綁定
+  const drawer = document.getElementById("sideDrawer"), backdrop = document.getElementById("drawerBackdrop");
+  document.getElementById("btnOpenDrawer").onclick = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
+  document.getElementById("btnCloseDrawer").onclick = backdrop.onclick = () => { drawer.classList.remove("open"); backdrop.classList.remove("open"); };
+  document.querySelectorAll(".drawer-nav-btn").forEach(b => {
+    b.onclick = () => {
+      drawer.classList.remove("open"); backdrop.classList.remove("open");
+      if (b.dataset.tab === "caltodo") { jumpToHomeCalTodo("已帶入首頁行事曆與待辦輸入"); return; }
+      document.querySelectorAll(".drawer-nav-btn").forEach(x => x.classList.toggle("active", x === b));
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${b.dataset.tab}`)?.classList.add("active");
+      const calActive = document.querySelector('.v34-pill[data-hpane="caltodo"]')?.classList.contains("active");
+      if (b.dataset.tab === "record" && calActive) {
+        document.querySelectorAll(".v32-pane").forEach(p => p.classList.toggle("active", p.id === "v32-pane-caltodo"));
+        mountCalTodoDisplayToHome(); renderCalGrid(); renderTodoLists();
+      } else {
+        if (b.dataset.tab === "record") {
+          document.querySelectorAll("#v32HomeTabs .v34-pill").forEach(x => x.classList.toggle("active", x.dataset.hpane === "acct"));
+          document.querySelectorAll(".v32-pane").forEach(p => p.classList.toggle("active", p.id === "v32-pane-acct"));
+        }
+        unmountCalTodoDisplayFromHome();
+      }
+      if (b.dataset.tab === "stats") renderStatsView();
+      if (b.dataset.tab === "pet") renderPet();
+    };
+  });
+  document.getElementById("btnGoPetFromHome").onclick = () => document.querySelector('.drawer-nav-btn[data-tab="pet"]').click();
+  document.getElementById("v32HomeTabs").onclick = e => {
+    const b = e.target.closest("[data-hpane]"); if (!b) return;
+    document.querySelectorAll("#v32HomeTabs .v34-pill").forEach(x => x.classList.toggle("active", x === b));
+    document.querySelectorAll(".v32-pane").forEach(p => p.classList.toggle("active", p.id === `v32-pane-${b.dataset.hpane}`));
+    if (b.dataset.hpane === "caltodo") { mountCalTodoDisplayToHome(); renderCalGrid(); renderTodoLists(); }
+    else unmountCalTodoDisplayFromHome();
+  };
+  document.querySelectorAll(".mode-tab").forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll(".mode-tab").forEach(x => x.classList.toggle("active", x === t));
+      document.querySelectorAll(".input-panel").forEach(p => p.classList.remove("active"));
+      document.getElementById(`panel-${t.dataset.mode}`)?.classList.add("active");
+    };
+  });
+  document.querySelectorAll("[data-v38-deck]").forEach(deck => {
+    const pfx = deck.dataset.v38Deck;
+    deck.onclick = e => {
+      const b = e.target.closest("[data-v38-mode]"); if (!b) return;
+      deck.querySelectorAll("[data-v38-mode]").forEach(x => x.classList.toggle("active", x === b));
+      deck.parentElement.querySelectorAll("[data-v38-panel]").forEach(p => p.classList.toggle("active", p.dataset.v38Panel === `${pfx}-${b.dataset.v38Mode}`));
+    };
+  });
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function startSpeechCapture(onText, statusEl, toggleBtn) {
+    if (!SR) {
+      toast("此瀏覽器不支援即時語音，請改用下方備援輸入或鍵盤麥克風");
+      return;
+    }
+    if (isRecording && recognition) {
+      try { recognition.stop(); } catch {}
+      return;
+    }
+    try {
+      recognition = new SR();
+      recognition.lang = "zh-TW";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      isRecording = true;
+      if (toggleBtn) { toggleBtn.classList.add("recording"); toggleBtn.textContent = "⏹ 錄音中…點一下停止"; }
+      if (statusEl) statusEl.textContent = "正在聆聽，請直接說出品項與金額…";
+      recognition.onresult = ev => {
+        const t = (ev.results?.[0]?.[0]?.transcript || "").trim();
+        if (statusEl) statusEl.textContent = t ? `辨識：「${t}」` : "未辨識到內容，請再說一次";
+        if (t) onText(t);
+      };
+      recognition.onerror = ev => {
+        isRecording = false;
+        const err = ev?.error || "";
+        const msg = err === "not-allowed" ? "麥克風權限被拒，請在瀏覽器設定允許麥克風"
+          : err === "no-speech" ? "沒有偵測到語音，請靠近麥克風再試"
+          : err === "audio-capture" ? "找不到可用的麥克風裝置"
+          : "語音辨識發生錯誤，可改用鍵盤聽寫";
+        if (statusEl) statusEl.textContent = msg;
+        toast(msg);
+      };
+      recognition.onend = () => {
+        isRecording = false;
+        if (toggleBtn) {
+          toggleBtn.classList.remove("recording");
+          toggleBtn.textContent = toggleBtn.dataset.idleLabel || "🎙️ 點一下開始說";
+        }
+      };
+      recognition.start();
+    } catch {
+      isRecording = false;
+      if (toggleBtn) {
+        toggleBtn.classList.remove("recording");
+        toggleBtn.textContent = toggleBtn.dataset.idleLabel || "🎙️ 點一下開始說";
+      }
+      toast("無法啟動語音辨識，請改用鍵盤麥克風");
+    }
+  }
+  const mainVoiceBtn = document.getElementById("btnVoice");
+  if (mainVoiceBtn) {
+    mainVoiceBtn.dataset.idleLabel = "🎙️ 點一下開始說（例：拿鐵 65 跟貓罐頭 120）";
+    mainVoiceBtn.onclick = () => startSpeechCapture(
+      t => parseVoiceIntoDraft(t),
+      document.getElementById("voiceStatus"),
+      mainVoiceBtn
+    );
+  }
+  document.querySelectorAll("[data-v38-voice-btn]").forEach(btn => {
+    btn.dataset.idleLabel = btn.textContent;
+    btn.onclick = () => {
+      const target = document.getElementById(btn.dataset.v38VoiceBtn);
+      startSpeechCapture(t => { if (target) { target.value = t; toast(`已帶入：「${t}」`); } }, null, btn);
+    };
+  });
+  document.querySelectorAll("[data-v38-parse-voice]").forEach(btn => {
+    btn.onclick = () => {
+      const [, targetId] = String(btn.dataset.v38ParseVoice || "").split(":");
+      const fb = btn.previousElementSibling;
+      const target = document.getElementById(targetId);
+      if (fb && target && fb.value.trim()) {
+        target.value = fb.value.trim();
+        fb.value = "";
+        toast("已拆解帶入標題");
+      }
+    };
+  });
+  document.querySelectorAll("[data-v38-parse-hw]").forEach(btn => {
+    btn.onclick = () => {
+      const [, targetId] = String(btn.dataset.v38ParseHw || "").split(":");
+      const hw = btn.previousElementSibling;
+      const target = document.getElementById(targetId);
+      if (hw && target && hw.value.trim()) {
+        target.value = hw.value.trim();
+        hw.value = "";
+        toast("已將手寫內容帶入標題");
+      }
+    };
+  });
+  document.getElementById("btnParseFallback").onclick = () => parseVoiceIntoDraft(document.getElementById("voiceFallbackInput").value);
+  document.getElementById("btnHwSysParse").onclick = () => { parseVoiceIntoDraft(document.getElementById("hwSysInput").value); document.getElementById("hwSysInput").value = ""; };
+
+  document.getElementById("btnTypeExpense").onclick = () => { draft.type = "expense"; renderDraft(); };
+  document.getElementById("btnTypeIncome").onclick = () => { draft.type = "income"; renderDraft(); };
+  document.getElementById("catGrid").onclick = e => { const c = e.target.closest("[data-cat]"); if (c) { draft.category = c.dataset.cat; renderDraft(); } };
+  document.getElementById("numpad").onclick = e => {
+    const kEl = e.target.closest("[data-k]"); if (!kEl) return;
+    const k = kEl.dataset.k;
+    if (k === "clear") draft.amount = 0;
+    else if (k === "back") draft.amount = Math.floor(draft.amount / 10);
+    else if (k === "00") draft.amount = Math.min(99999999, draft.amount * 100);
+    else if (k === "+100") draft.amount = Math.min(99999999, draft.amount + 100);
+    else if (k === "undo") {
+      const i = state.txs.findIndex(t => !t.deleted && t.ledger_id === state.ledger);
+      if (i >= 0) { state.txs[i].deleted = true; state.txs[i].updated_at = new Date().toISOString(); enqueuePendingTx_(state.txs[i]); saveState(); renderStatsView(); toast("已撤銷上一筆"); }
+      return;
+    } else draft.amount = Math.min(99999999, draft.amount * 10 + Number(k));
+    renderDraft();
+  };
+
+  let changePayBase = 100;
+  document.getElementById("btnToggleChange").onclick = () => document.getElementById("v16ChangePop").classList.toggle("open");
+  document.getElementById("v16ChangePop").addEventListener("click", e => {
+    const pBtn = e.target.closest("[data-pay]");
+    if (!pBtn) return;
+    changePayBase = Number(pBtn.dataset.pay) || 100;
+    document.querySelectorAll("#v16ChangePop [data-pay]").forEach(b => b.classList.toggle("active", b === pBtn));
+  });
+  document.getElementById("btnCalcChange").onclick = () => {
+    const chg = Number(document.getElementById("v16ChangeInput").value || 0);
+    draft.amount = Math.max(0, changePayBase - chg);
+    document.getElementById("v16ChangePop").classList.remove("open");
+    renderDraft();
+  };
+  document.getElementById("btnToggleSavedMode").onclick = () => {
+    savedMode = !savedMode; document.getElementById("btnToggleSavedMode").classList.toggle("save-mode", savedMode);
+    toast(savedMode ? "已切換「省下來也算」" : "已切回一般記帳");
+  };
+
+  document.getElementById("btnSaveTx").onclick = () => {
+    if (draft.amount <= 0) return toast("請先輸入大於 0 的金額");
+    if (savedMode) {
+      state.encourage.savedTotal += draft.amount; state.encourage.savedCount += 1;
+      const prof = getCurCat(); prof.xp += 15; syncCatStages(prof); state.pet.coins += 10;
+      draft.amount = 0; savedMode = false; document.getElementById("btnToggleSavedMode").classList.remove("save-mode");
+      state.encourage.lastTaskReply = "省下一筆就是賺到！+10 幣 / +15 EXP";
+      saveState(); renderDraft(); renderPet(); checkMilestones(); toast("省下金額已記錄（+10 幣 / +15 EXP）"); return;
+    }
+    const txDate = document.getElementById("txDateInput").value || todayStr();
+    const tx = {
+      tx_id: uuid(), ledger_id: state.ledger, type: draft.type, amount: draft.amount,
+      category: draft.category, payment: document.getElementById("paymentSelect").value,
+      note: document.getElementById("noteInput").value.trim() || draft.category,
+      actor: document.getElementById("actorSelect").value,
+      created_at: `${txDate}T${new Date().toISOString().slice(11)}`, updated_at: new Date().toISOString(), deleted: false
+    };
+    state.txs.unshift(tx); enqueuePendingTx_(tx); state.pet.coins += 10;
+
+    // 連勝與補記券判定：僅在記帳日 >= lastRecordDate 時推進連勝，避免補記舊帳破壞現況
+    const recDay = txDate;
+    const today = todayStr();
+    if (!state.pet.lastRecordDate) {
+      state.pet.streak = 1;
+      state.pet.lastRecordDate = recDay;
+      state.pet.makeupArmed = false;
+    } else {
+      const diffFromLast = dayDiff(state.pet.lastRecordDate, recDay);
+      if (diffFromLast === 0) {
+        // 同日已記帳，維持連勝
+      } else if (diffFromLast === 1 || (diffFromLast > 1 && state.pet.makeupArmed)) {
+        state.pet.streak = Number(state.pet.streak || 0) + 1;
+        if (recDay >= state.pet.lastRecordDate) state.pet.lastRecordDate = recDay;
+        state.pet.makeupArmed = false;
+      } else if (diffFromLast > 1 && recDay <= today) {
+        state.pet.streak = 1;
+        state.pet.lastRecordDate = recDay;
+        state.pet.makeupArmed = false;
+      }
+    }
+
+    state.encourage.lastTaskReply = `已入帳 ${tx.type === "expense" ? "-" : "+"}$${tx.amount}，目前連續 ${state.pet.streak} 天！`;
+    draft.amount = 0; draft.note = ""; document.getElementById("noteInput").value = "";
+    saveState(); renderDraft(); renderPet(); renderStatsView(); checkMilestones();
+    toast(`已記 ${tx.type === "expense" ? "-" : "+"}$${tx.amount}（+10 幣）`);
+    if (state.syncConfig.gasUrl && navigator.onLine) syncToCloud(false);
+  };
+
+  document.getElementById("btnPetTalk").onclick = () => {
+    const today = todayStr();
+    state.encourage.petStats.petCount = Number(state.encourage.petStats.petCount || 0) + 1;
+    if (state.encourage.petStats.dailyPetDate !== today) {
+      state.encourage.petStats.dailyPetDate = today;
+      state.encourage.petStats.dailyPetCount = 0;
+    }
+    state.encourage.petStats.dailyPetCount += 1;
+
+    const steps = Math.floor(state.encourage.petStats.petCount / 100);
+    let extra = "";
+    if (steps > Number(state.encourage.petVoucherGrants || 0)) {
+      const diff = steps - Number(state.encourage.petVoucherGrants || 0);
+      state.encourage.petVoucherGrants = steps; state.encourage.makeupVouchers += diff;
+      extra = ` 🎫 獲得可領補記券 +${diff} 張！`;
+    }
+    const spPool = SPECIES_PET_REPLIES[state.pet.variant] || [];
+    const pickSpecial = spPool.length && Math.random() < 0.45;
+    const linePool = pickSpecial ? spPool : COMMON_PET_REPLIES;
+    const replyLine = linePool[Math.floor(Math.random() * linePool.length)];
+    state.encourage.lastTaskReply = `${replyLine}（累計摸摸 ${state.encourage.petStats.petCount} 次）${extra}`;
+    checkMilestones(); saveState(); renderPet();
+    toast(`${(getCurCat().customName || PET_SPECIES[state.pet.variant].name)}：${replyLine}${extra}`);
+  };
+  document.getElementById("btnFeedPet").onclick = () => {
+    if (state.pet.coins < 20) return toast("金幣不足 20");
+    state.pet.coins -= 20;
+    const prof = getCurCat(), prevStage = prof.displayStage;
+    prof.xp += 35;
+    const newStage = syncCatStages(prof);
+    if (newStage > prevStage) prof.displayStage = newStage;
+    state.encourage.lastTaskReply = "謝謝罐罐！精力滿滿 +35 EXP！";
+    saveState(); renderPet(); toast("餵罐罐成功！+35 EXP");
+  };
+  document.getElementById("btnUseMakeup").onclick = () => {
+    const today = todayStr();
+    const diff = dayDiff(state.pet.lastRecordDate, today);
+    if (!state.pet.lastRecordDate || diff <= 1) {
+      return toast("目前沒有斷連，無需使用補記券！");
+    }
+    if (state.pet.makeupArmed) {
+      return toast("已使用過補記券保護，今日記帳即可延續連勝！");
+    }
+    if (state.encourage.makeupVouchers <= 0) return toast("目前沒有可使用的補記券");
+    state.encourage.makeupVouchers -= 1;
+    state.pet.makeupArmed = true;
+    state.pet.streak = Number(state.pet.streak || 0) + 1;
+    state.pet.lastRecordDate = today;
+    state.encourage.lastTaskReply = `已使用補記券補齊斷連，連勝延續為 ${state.pet.streak} 天！`;
+    saveState(); renderPet(); toast(`已使用補記券！連勝延續為 ${state.pet.streak} 天`);
+  };
+  document.getElementById("btnSavePetName").onclick = () => {
+    getCurCat().customName = (document.getElementById("petCustomNameInput").value || "").trim().slice(0, 12);
+    saveState(); renderPet(); toast("已更新名稱");
+  };
+  document.getElementById("petSeriesTabs").onclick = e => {
+    const b = e.target.closest("[data-series]"); if (!b) return;
+    petSeriesFilter = b.dataset.series; renderPet();
+  };
+  document.getElementById("catVariantBar").onclick = e => {
+    const b = e.target.closest("[data-var]"); if (!b) return;
+    const key = b.dataset.var, sp = PET_SPECIES[key]; if (!sp) return;
+    if (!state.pet.unlockedPets.includes(key)) {
+      if (state.pet.coins < sp.cost) return toast(`金幣不足 ${sp.cost}，無法解鎖${sp.name}`);
+      state.pet.coins -= sp.cost; state.pet.unlockedPets.push(key); state.pet.variant = key; shopPage = 1;
+      saveState(); renderPet(); toast(`🎉 已用 ${sp.cost} 幣解鎖「${sp.name}」！`); return;
+    }
+    state.pet.variant = key; shopPage = 1; saveState(); renderPet();
+  };
+  document.getElementById("stageDisplayBar").onclick = e => {
+    const b = e.target.closest("[data-stage]"); if (!b || b.disabled) return;
+    const sLv = Number(b.dataset.stage), prof = getCurCat();
+    if (!(prof.unlockedStages || []).includes(sLv)) return;
+    prof.displayStage = sLv;
+    saveState(); renderPet(); toast(`已切換顯示為${STAGE_META[sLv].label}`);
+  };
+  document.getElementById("taskCatTabs").onclick = e => {
+    const b = e.target.closest("[data-tcat]"); if (!b) return;
+    taskCatFilter = b.dataset.tcat; renderPet();
+  };
+  document.getElementById("shopTabs").onclick = e => {
+    const b = e.target.closest("[data-st]"); if (!b) return;
+    shopFilter = b.dataset.st; shopPage = 1;
+    document.querySelectorAll("#shopTabs .shop-tab").forEach(x => x.classList.toggle("active", x === b));
+    renderPet();
+  };
+  document.getElementById("btnQuickPet").onclick = () => document.querySelector('.drawer-nav-btn[data-tab="pet"]')?.click();
+  document.getElementById("btnQuickHome").onclick = () => {
+    document.querySelectorAll(".drawer-nav-btn").forEach(x => x.classList.toggle("active", x.dataset.tab === "record"));
+    document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+    document.getElementById("view-record")?.classList.add("active");
+    document.querySelectorAll("#v32HomeTabs .v34-pill").forEach(x => x.classList.toggle("active", x.dataset.hpane === "acct"));
+    document.querySelectorAll(".v32-pane").forEach(p => p.classList.toggle("active", p.id === "v32-pane-acct"));
+    unmountCalTodoDisplayFromHome();
+    renderDraft();
+  };
+  document.getElementById("btnMsPrev").onclick = () => { if (msPage > 1) { msPage -= 1; renderPet(); } };
+  document.getElementById("btnMsNext").onclick = () => { msPage += 1; renderPet(); };
+  document.getElementById("btnShopPrev").onclick = () => { if (shopPage > 1) { shopPage -= 1; renderPet(); } };
+  document.getElementById("btnShopNext").onclick = () => { shopPage += 1; renderPet(); };
+  document.getElementById("shopGrid").onclick = e => {
+    const b = e.target.closest("[data-shop]"); if (!b) return;
+    const item = SHOP_ITEMS.find(x => x.id === b.dataset.shop); if (!item) return;
+    const prof = getCurCat(), eq = normalizeStack(prof.equipped), list = eq[item.slot] || [];
+    if (!state.pet.unlocked.includes(item.id)) {
+      if (state.pet.coins < item.cost) return toast("金幣不足");
+      state.pet.coins -= item.cost; state.pet.unlocked.push(item.id); list.push(item.id);
+    } else if (list.includes(item.id)) eq[item.slot] = list.filter(x => x !== item.id);
+    else eq[item.slot] = [...list, item.id];
+    prof.equipped = eq; saveState(); renderPet();
+  };
+  document.getElementById("v16TaskList").onclick = e => {
+    const b = e.target.closest("[data-claim-task]"); if (!b || b.disabled) return;
+    const rw = Number(b.dataset.claimRw || 0);
+    state.encourage.claimedTasks[b.dataset.claimTask] = true; state.pet.coins += rw;
+    state.encourage.lastTaskReply = `太棒了！成功領取任務獎勵 +${rw} 幣！`;
+    saveState(); renderPet(); toast(`已領取任務獎勵 +${rw} 幣`);
+  };
+
+  document.getElementById("btnSaveHomeCalTodo").onclick = async () => {
+    const title = document.getElementById("homeCalTodoTitle").value.trim(); if (!title) return toast("請輸入標題");
+    const date = document.getElementById("homeCalTodoDate").value || todayStr();
+    const time = document.getElementById("homeCalTodoTime").value || "09:00";
+    const cat = document.getElementById("homeTodoCat").value;
+    const note = document.getElementById("homeCalTodoNote").value.trim();
+    const syncCal = Boolean(document.getElementById("homeCalTodoSyncCal").checked);
+    const id = uuid();
+    state.todos.unshift({ id, title, cat, date, time, note, done: false, syncCal });
+    if (syncCal) state.calEvents.unshift({ id: uuid(), title: (cat === "reminder" ? "🔔 " : "📌 ") + title, date, time, kind: cat, description: note });
+    document.getElementById("homeCalTodoTitle").value = ""; document.getElementById("homeCalTodoNote").value = "";
+    saveState(); renderTodoLists(); renderCalGrid(); toast("已登錄行事曆與待辦");
+    if (syncCal && state.syncConfig.gasUrl && navigator.onLine) {
+      await postGas({ action: "add_calendar_event", event: { title, date, time, kind: cat, description: note } });
+      await postGas({ action: "add_task", task: { title } });
+    }
+  };
+  function handleTodoOrCalActions(e) {
+    const edTodo = e.target.closest("[data-edit-todo]"); if (edTodo) { openEditModal("todo", edTodo.dataset.editTodo); return; }
+    const edCal = e.target.closest("[data-edit-cal]"); if (edCal) { openEditModal("cal", edCal.dataset.editCal); return; }
+    const t = e.target.closest("[data-todo-toggle]");
+    if (t) { const item = state.todos.find(x => x.id === t.dataset.todoToggle); if (item) { item.done = t.type === "checkbox" ? t.checked : true; saveState(); renderTodoLists(); renderCalGrid(); } return; }
+    const d = e.target.closest("[data-todo-del]");
+    if (d) { state.todos = state.todos.filter(x => x.id !== d.dataset.todoDel); saveState(); renderTodoLists(); renderCalGrid(); }
+  }
+  document.getElementById("calTodoListBox").onclick = handleTodoOrCalActions;
+  document.getElementById("v33CalPageList").onclick = handleTodoOrCalActions;
+  document.getElementById("v37UpcomingChips").onclick = handleTodoOrCalActions;
+  document.getElementById("btnClearDoneTasks").onclick = () => { state.todos = state.todos.filter(x => !x.done); saveState(); renderTodoLists(); renderCalGrid(); toast("已清除已完成待辦"); };
+
+  document.getElementById("btnCancelEdit").onclick = () => { editingTarget = null; document.getElementById("editModalBackdrop").classList.remove("open"); };
+  document.getElementById("btnConfirmEdit").onclick = () => {
+    if (!editingTarget) return;
+    const title = document.getElementById("editItemTitle").value.trim(); if (!title) return toast("標題不可空白");
+    if (editingTarget.kind === "cat") {
+      const list = [...getLedgerCategories(editingTarget.ledgerId)];
+      if (title !== editingTarget.oldName && list.includes(title)) return toast("此類別名稱已存在");
+      list[editingTarget.idx] = title;
+      state.customCategories[editingTarget.ledgerId] = list;
+      if (draft.category === editingTarget.oldName) draft.category = title;
+      editingTarget = null; document.getElementById("editModalBackdrop").classList.remove("open");
+      saveState(); renderCatMgr(); renderDraft(); toast(`已改為「${title}」`);
+      return;
+    }
+    const date = document.getElementById("editItemDate").value || todayStr();
+    const time = document.getElementById("editItemTime").value || "09:00";
+    const cat = document.getElementById("editItemCat").value;
+    const note = document.getElementById("editItemNote").value.trim();
+    if (editingTarget.kind === "todo") { const item = state.todos.find(x => x.id === editingTarget.id); if (item) Object.assign(item, { title, date, time, cat, note }); }
+    else { const ev = state.calEvents.find(x => x.id === editingTarget.id); if (ev) Object.assign(ev, { title, date, time, kind: cat, description: note }); }
+    editingTarget = null; document.getElementById("editModalBackdrop").classList.remove("open");
+    saveState(); renderTodoLists(); renderCalGrid(); toast("已更新內容");
+  };
+
+  document.getElementById("v37CalViewSeg").onclick = e => { const b = e.target.closest("[data-cview]"); if (!b) return; v37CalMode = b.dataset.cview; document.querySelectorAll("#v37CalViewSeg .v37-view-btn").forEach(x => x.classList.toggle("active", x === b)); renderCalGrid(); };
+  document.getElementById("v37CalGrid").onclick = e => { const c = e.target.closest("[data-v37-date]"); if (!c) return; document.getElementById("v33CalViewDate").value = c.dataset.v37Date; renderCalGrid(); };
+  document.getElementById("v37CalToday").onclick = () => { document.getElementById("v33CalViewDate").value = todayStr(); renderCalGrid(); };
+  document.getElementById("v37CalPrev").onclick = () => { const d = parseLocalDate(document.getElementById("v33CalViewDate").value); d.setDate(d.getDate() - (v37CalMode === "month" ? 30 : 7)); document.getElementById("v33CalViewDate").value = fmtDate(d); renderCalGrid(); };
+  document.getElementById("v37CalNext").onclick = () => { const d = parseLocalDate(document.getElementById("v33CalViewDate").value); d.setDate(d.getDate() + (v37CalMode === "month" ? 30 : 7)); document.getElementById("v33CalViewDate").value = fmtDate(d); renderCalGrid(); };
+  document.getElementById("btnV33JumpCalHome").onclick = () => jumpToHomeCalTodo("已帶入首頁行事曆與待辦輸入");
+  document.getElementById("btnRefreshCalEvents").onclick = () => pullRemoteCal(document.getElementById("statsDateInput").value || todayStr());
+  document.getElementById("btnV33ReloadCal").onclick = () => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr());
+
+  document.getElementById("statsGranularityTabs").onclick = e => { const b = e.target.closest("[data-gran]"); if (!b) return; statsGran = b.dataset.gran; document.querySelectorAll("#statsGranularityTabs .stats-tab").forEach(x => x.classList.toggle("active", x === b)); renderStatsView(); };
+  document.getElementById("statsDateInput").onchange = renderStatsView;
+  document.getElementById("statsTypeSelect").onchange = renderStatsView;
+  document.getElementById("ledgerSelect").onchange = e => { state.ledger = e.target.value; msPage = 1; shopPage = 1; saveState(); renderDraft(); renderStatsView(); renderPet(); };
+
+  document.getElementById("btnLearnAlias").onclick = () => { const k = document.getElementById("noteInput").value.trim(); if (!k) return toast("請先輸入品項"); state.aliases[k] = draft.category; saveState(); renderAliases(); toast(`已記住「${k}」→ ${draft.category}`); };
+  function renderAliases() { document.getElementById("aliasList").innerHTML = Object.entries(state.aliases).map(([k, v]) => `<div class="alias-row"><span><b>${k}</b> → ${v}</span><button class="btn sm danger" data-del-a="${k}">刪</button></div>`).join(""); }
+  document.getElementById("btnSaveLedgerNames").onclick = () => {
+    state.ledgerNames = {
+      shared: (document.getElementById("ledgerNameShared").value || "").trim() || DEFAULT_LEDGER_NAMES.shared,
+      studio: (document.getElementById("ledgerNameStudio").value || "").trim() || DEFAULT_LEDGER_NAMES.studio,
+      personal_husband: (document.getElementById("ledgerNameHusband").value || "").trim() || DEFAULT_LEDGER_NAMES.personal_husband,
+      personal_wife: (document.getElementById("ledgerNameWife").value || "").trim() || DEFAULT_LEDGER_NAMES.personal_wife
+    };
+    saveState(); renderLedgerNamesUI(); renderCatMgr(); toast("已更新帳簿名稱");
+  };
+  document.getElementById("catMgrLedgerSelect").onchange = renderCatMgr;
+  document.getElementById("btnAddCategory").onclick = () => {
+    const ledgerId = document.getElementById("catMgrLedgerSelect").value || state.ledger;
+    const val = (document.getElementById("newCatInput").value || "").trim();
+    if (!val) return toast("請輸入類別名稱");
+    const list = [...getLedgerCategories(ledgerId)];
+    if (list.includes(val)) return toast("此類別已存在");
+    list.push(val);
+    state.customCategories[ledgerId] = list;
+    document.getElementById("newCatInput").value = "";
+    saveState(); renderCatMgr(); renderDraft(); toast(`已新增類別「${val}」`);
+  };
+  document.getElementById("catMgrList").onclick = e => {
+    const ledgerId = document.getElementById("catMgrLedgerSelect").value || state.ledger;
+    const list = [...getLedgerCategories(ledgerId)];
+    const ed = e.target.closest("[data-edit-cat-idx]");
+    if (ed) {
+      const idx = Number(ed.dataset.editCatIdx);
+      openEditModal("cat", null, { ledgerId, idx });
+      return;
+    }
+    const del = e.target.closest("[data-del-cat-idx]");
+    if (del) {
+      if (list.length <= 1) return toast("至少需保留 1 個類別");
+      const idx = Number(del.dataset.delCatIdx);
+      const removed = list.splice(idx, 1)[0];
+      state.customCategories[ledgerId] = list;
+      saveState(); renderCatMgr(); renderDraft(); toast(`已刪除類別「${removed}」`);
+    }
+  };
+  document.getElementById("btnAddAlias").onclick = () => { const k = document.getElementById("newAliasWord").value.trim(), c = document.getElementById("newAliasCat").value.trim(); if (!k || !c) return; state.aliases[k] = c; saveState(); renderAliases(); };
+  document.getElementById("aliasList").onclick = e => { const b = e.target.closest("[data-del-a]"); if (!b) return; delete state.aliases[b.dataset.delA]; saveState(); renderAliases(); };
+
+  document.getElementById("btnOpenHwFullscreen").onclick = () => openHwOverlay("noteInput");
+  document.querySelectorAll("[data-v38-open-canvas]").forEach(b => b.onclick = () => openHwOverlay(b.dataset.v38OpenCanvas));
+
+  document.getElementById("gasUrlInput").value = state.syncConfig.gasUrl || "";
+  document.getElementById("calendarIdInput").value = state.calConfig.calendarId || "";
+  document.getElementById("sharedKeyInput").value = state.syncConfig.sharedKey || "";
+  document.getElementById("gasTemplateBox").textContent = GAS_TEMPLATE;
+  document.getElementById("btnCopyGas").onclick = () => { navigator.clipboard?.writeText(GAS_TEMPLATE); toast("已複製 GAS 範本"); };
+  document.getElementById("btnToggleKeyVis").onclick = () => { const i = document.getElementById("sharedKeyInput"); i.type = i.type === "password" ? "text" : "password"; };
+  document.getElementById("btnSaveSync").onclick = () => { state.syncConfig.gasUrl = document.getElementById("gasUrlInput").value.trim(); state.calConfig.calendarId = document.getElementById("calendarIdInput").value.trim(); state.syncConfig.sharedKey = document.getElementById("sharedKeyInput").value.trim(); saveState(); toast("已儲存雲端設定"); };
+  document.getElementById("btnSyncNow").onclick = () => syncToCloud(true);
+  document.getElementById("btnPullCloud").onclick = () => { pullRemoteTxs(); pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr()); toast("已開始拉取雲端資料"); };
+  document.getElementById("btnExportJson").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" })); a.download = `miaomiao-plus-${todayStr()}.json`; a.click(); };
+  document.getElementById("btnExportCsv").onclick = () => {
+    const esc = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["tx_id","ledger_id","type","amount","category","payment","note","actor","created_at","updated_at","deleted"]];
+    state.txs.filter(t => !t.deleted).forEach(t => rows.push([t.tx_id,t.ledger_id,t.type,t.amount,t.category,t.payment || "",t.note,t.actor,t.created_at,t.updated_at || "",Boolean(t.deleted)]));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\uFEFF" + rows.map(r => r.map(esc).join(",")).join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = `miaomiao-plus-${todayStr()}.csv`;
+    a.click();
+  };
+
+  const td = todayStr();
+  document.getElementById("txDateInput").value = td;
+  document.getElementById("homeCalTodoDate").value = td;
+  document.getElementById("v33CalViewDate").value = td;
+  document.getElementById("statsDateInput").value = td;
+  saveState(); renderLedgerNamesUI(); renderCatMgr(); renderDraft(); renderPet(); renderStatsView(); renderTodoLists(); renderCalGrid(); renderAliases();
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+})();
+</script>
+</body>
+</html>
