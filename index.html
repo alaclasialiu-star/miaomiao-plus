@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
 <meta name="description" content="喵喵記帳PLUS：家庭與工作室帳務、行事曆、待辦及貓咪養成。" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <title>喵喵記帳PLUS</title>
 <style>
   :root {
@@ -38,7 +38,7 @@
     position: sticky; top: 0; z-index: 20;
     background: rgba(246, 247, 249, 0.94); backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
-    padding: 6px 10px; min-height: 44px;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px; min-height: calc(44px + env(safe-area-inset-top));
     display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
   }
   .brand-title { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 5px; min-width: 0; }
@@ -245,7 +245,7 @@
   /* 手機 iOS/Android 輸入防自動放大與畫布觸控防滾動 */
   /* 手機版排版最佳化 */
   @media (max-width: 640px) {
-    header.topbar { padding: 6px 8px; gap: 4px; }
+    header.topbar { padding: calc(6px + env(safe-area-inset-top)) 8px 6px; gap: 4px; }
     header.topbar .brand-title { gap: 4px; flex: 1; min-width: 0; }
     header.topbar .brand-title #btnOpenDrawer { padding: 5px 8px; font-size: 13px; flex-shrink: 0; }
     header.topbar .brand-title select#ledgerSelect { flex: 1; min-width: 0; max-width: 112px; font-size: 12px !important; padding: 5px 6px; }
@@ -1408,6 +1408,14 @@ function dailyCalendarSummary() {
       badge.className = state.pendingQueue.length ? "badge warn" : "badge";
     }
   }
+  function escHtml_(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
   function toast(msg) {
     const el = document.getElementById("toast");
     el.textContent = msg; el.classList.add("show");
@@ -2008,7 +2016,7 @@ function dailyCalendarSummary() {
     document.getElementById("amountDisplay").textContent = `$${Number(draft.amount || 0).toLocaleString()}`;
     document.getElementById("btnTypeExpense").classList.toggle("active", draft.type === "expense");
     document.getElementById("btnTypeIncome").classList.toggle("active", draft.type === "income");
-    document.getElementById("catGrid").innerHTML = cats.map(c => `<button class="cat-chip ${draft.category === c ? "active" : ""}" data-cat="${c}">${c}</button>`).join("");
+    document.getElementById("catGrid").innerHTML = cats.map(c => `<button class="cat-chip ${draft.category === c ? "active" : ""}" data-cat="${escHtml_(c)}">${escHtml_(c)}</button>`).join("");
   }
 
   function prepCanvasDpr_(canvas, logicalW, logicalH) {
@@ -2121,7 +2129,7 @@ function dailyCalendarSummary() {
     const dList = document.getElementById("v35PeriodTxList");
     if (statsGran === "day") {
       document.getElementById("v35DetailCount").textContent = `${periodTxs.length} 筆`;
-      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${t.note || t.category} <span class="badge">${t.category}</span></div><div class="tx-sub">${(t.created_at || "").replace("T", " ").slice(0, 16)}</div></div><div style="display:flex;align-items:center;gap:6px;"><div class="tx-amt ${t.type}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div><div class="item-actions"><button class="btn sm" type="button" data-edit-tx="${t.tx_id}">編輯</button><button class="btn sm danger" type="button" data-del-tx="${t.tx_id}">刪</button></div></div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
+      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${escHtml_(t.note || t.category)} <span class="badge">${escHtml_(t.category)}</span></div><div class="tx-sub">${escHtml_((t.created_at || "").replace("T", " ").slice(0, 16))}</div></div><div style="display:flex;align-items:center;gap:6px;"><div class="tx-amt ${escHtml_(t.type)}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div><div class="item-actions"><button class="btn sm" type="button" data-edit-tx="${escHtml_(t.tx_id)}">編輯</button><button class="btn sm danger" type="button" data-del-tx="${escHtml_(t.tx_id)}">刪</button></div></div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
     } else {
       document.getElementById("v35DetailCount").textContent = `${mergedRows.length} 組`;
       dList.innerHTML = mergedRows.length ? mergedRows.map(r => `<div class="tx-item"><div><div class="tx-title">${r.title}</div><div class="tx-sub">${r.sub}</div></div><div class="tx-amt ${type}">${type === "expense" ? "-" : "+"}$${r.amt.toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">此區間尚無明細</div>';
@@ -2198,7 +2206,7 @@ function dailyCalendarSummary() {
         <div class="v29-memo-row ${m.done ? "done" : ""}">
           <label style="display:flex;align-items:center;gap:7px;flex:1;min-width:0;cursor:pointer;">
             <input type="checkbox" data-todo-toggle="${m.id}" ${m.done ? "checked" : ""} />
-            <span><b>${labelMap[m.cat] || "📝"}</b> ${m.title} <span class="hint">(${m.date || ""} ${m.time || ""})</span></span>
+            <span><b>${labelMap[m.cat] || "📝"}</b> ${escHtml_(m.title)} <span class="hint">(${escHtml_(m.date || "")} ${escHtml_(m.time || "")})</span></span>
           </label>
           <div class="item-actions">
             <button class="btn sm" data-edit-todo="${m.id}">編輯</button>
@@ -2209,7 +2217,7 @@ function dailyCalendarSummary() {
     const pending = state.todos.filter(m => !m.done);
     document.getElementById("v37UpcomingCount").textContent = `${pending.length} 項`;
     document.getElementById("v37UpcomingChips").innerHTML = pending.length
-      ? pending.map(m => `<button type="button" class="v37-upcoming-chip" data-todo-toggle="${m.id}">✓ ${m.title}</button>`).join("")
+      ? pending.map(m => `<button type="button" class="v37-upcoming-chip" data-todo-toggle="${escHtml_(m.id)}">✓ ${escHtml_(m.title)}</button>`).join("")
       : '<span class="hint">目前沒有未完成待辦</span>';
   }
 
@@ -2230,7 +2238,7 @@ function dailyCalendarSummary() {
       const ds = fmtDate(dt), dayEvs = events.filter(x => String(x.start || "").slice(0, 10) === ds);
       const chips = dayEvs.slice(0, 2).map(ev => {
         const tm = ev.time || String(ev.start || "").slice(11, 16) || "";
-        return `<span class="v37-cal-dot">${v37CalMode === "week" && tm ? tm + " " : ""}${ev.title}</span>`;
+        return `<span class="v37-cal-dot">${v37CalMode === "week" && tm ? escHtml_(tm) + " " : ""}${escHtml_(ev.title)}</span>`;
       }).join("");
       return `<button type="button" class="v37-cal-cell ${muted ? "muted" : ""} ${ds === sel ? "selected" : ""}" data-v37-date="${ds}"><span class="v37-cal-day">${dt.getDate()}</span>${chips}</button>`;
     }).join("");
@@ -2238,7 +2246,7 @@ function dailyCalendarSummary() {
     document.getElementById("v33CalPageList").innerHTML = dayList.length
       ? dayList.map(ev => {
         const editBtn = ev.source === "local" ? `<button class="btn sm" data-edit-cal="${ev.id}">編輯</button>` : (ev.source === "todo" ? `<button class="btn sm" data-edit-todo="${ev.id}">編輯</button>` : "");
-        return `<div class="v28-cal-event-row"><span><b>${ev.title}</b></span><div class="item-actions"><span class="badge">${ev.time || String(ev.start || "").slice(11, 16) || "全天"}</span>${editBtn}</div></div>`;
+        return `<div class="v28-cal-event-row"><span><b>${escHtml_(ev.title)}</b></span><div class="item-actions"><span class="badge">${escHtml_(ev.time || String(ev.start || "").slice(11, 16) || "全天")}</span>${editBtn}</div></div>`;
       }).join("")
       : '<div class="hint">此日尚無行事曆事件</div>';
   }
@@ -2284,7 +2292,7 @@ function dailyCalendarSummary() {
       const cats = [...getLedgerCategories(tx.ledger_id || state.ledger)];
       const curCat = tx.category || "其他";
       if (!cats.includes(curCat)) cats.unshift(curCat);
-      catSel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+      catSel.innerHTML = cats.map(c => `<option value="${escHtml_(c)}">${escHtml_(c)}</option>`).join("");
       catSel.value = curCat;
       document.getElementById("editTxNote").value = tx.note || "";
     } else if (kind === "cat") {
@@ -2348,11 +2356,14 @@ function dailyCalendarSummary() {
     try {
       const snap = [...state.pendingQueue]; await postGas({ transactions: snap });
       if (snap.length && state.syncConfig.sharedKey) {
-        await new Promise(r => setTimeout(r, 900));
-        const ver = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
-        if (ver && ver.ok && Array.isArray(ver.items)) {
-          const ack = new Set(ver.items.map(x => String(x.tx_id)));
-          state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
+        for (let attempt = 0; attempt < 2; attempt++) {
+          await new Promise(r => setTimeout(r, attempt === 0 ? 1200 : 1800));
+          const ver = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
+          if (ver && ver.ok && Array.isArray(ver.items)) {
+            const ack = new Set(ver.items.map(x => String(x.tx_id)));
+            state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
+            if (!state.pendingQueue.length) break;
+          }
         }
       }
       state.lastSync = new Date().toISOString(); saveState();
@@ -3073,7 +3084,7 @@ function dailyCalendarSummary() {
   document.getElementById("ledgerSelect").onchange = e => { state.ledger = e.target.value; msPage = 1; shopPage = 1; saveState(); renderDraft(); renderStatsView(); renderPet(); };
 
   document.getElementById("btnLearnAlias").onclick = () => { const k = document.getElementById("noteInput").value.trim(); if (!k) return toast("請先輸入品項"); state.aliases[k] = draft.category; saveState(); renderAliases(); toast(`已記住「${k}」→ ${draft.category}`); };
-  function renderAliases() { document.getElementById("aliasList").innerHTML = Object.entries(state.aliases).map(([k, v]) => `<div class="alias-row"><span><b>${k}</b> → ${v}</span><button class="btn sm danger" data-del-a="${k}">刪</button></div>`).join(""); }
+  function renderAliases() { document.getElementById("aliasList").innerHTML = Object.entries(state.aliases).map(([k, v]) => `<div class="alias-row"><span><b>${escHtml_(k)}</b> → ${escHtml_(v)}</span><button class="btn sm danger" data-del-a="${escHtml_(k)}">刪</button></div>`).join(""); }
   document.getElementById("btnSaveLedgerNames").onclick = () => {
     state.ledgerNames = {
       shared: (document.getElementById("ledgerNameShared").value || "").trim() || DEFAULT_LEDGER_NAMES.shared,
