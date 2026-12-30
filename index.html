@@ -928,10 +928,15 @@ function doGet(e) {
   }
   const action = (e && e.parameter && e.parameter.action) || 'sync';
   if (action === 'cal_events') {
-    const dateStr = String((e && e.parameter && e.parameter.date) || '').slice(0, 10);
+    const rawDate = String((e && e.parameter && e.parameter.date) || '').slice(0, 10);
+    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    const parts = dateStr.split('-').map(Number);
+    const tz = Session.getScriptTimeZone();
+    const startOfDay = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
+    const endOfDay = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999);
     const cal = getTargetCalendar_(cfg);
-    const events = cal.getEvents(new Date(dateStr + 'T00:00:00'), new Date(dateStr + 'T23:59:59')).map(ev => ({
-      id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent(), description: ev.getDescription() || ''
+    const events = cal.getEvents(startOfDay, endOfDay).map(ev => ({
+      id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent(), description: ev.getDescription() || '', tz: tz
     }));
     return jsonOut_({ ok: true, events }, cb);
   }
@@ -943,8 +948,13 @@ function doGet(e) {
   return jsonOut_({ ok: true, items }, cb);
 }
 function doPost(e) {
+  let body = {};
+  try {
+    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return jsonOut_({ ok: false, error: 'invalid json' });
+  }
   const cfg = getConfig_();
-  const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
   if (!cfg.sharedKey || !timingSafeEqual_((body.key || ''), cfg.sharedKey)) {
     return jsonOut_({ ok: false, error: 'invalid key' });
   }
@@ -2547,23 +2557,55 @@ function dailyCalendarSummary() {
       }
     } catch {}
   }
-  async function pullRemoteCal(dateStr) {
-    const url = (state.syncConfig.gasUrl || "").trim(); if (!url || !state.syncConfig.sharedKey) return;
+  async function pullRemoteCal(dateStr, opts = {}) {
+    const interactive = Boolean(opts.interactive);
+    const targetDate = (dateStr || todayStr()).slice(0, 10);
+    const url = (state.syncConfig.gasUrl || "").trim();
+    const key = (state.syncConfig.sharedKey || "").trim();
+    const reloadBtn = document.getElementById("btnV33ReloadCal");
+    const stStats = document.getElementById("v28CalStatus");
+    const stPage = document.getElementById("v33CalPageStatus");
+    if (!url || !key) {
+      const msg = "尚未設定 GAS 網址或共用金鑰，僅顯示本機與待辦事件。";
+      if (stStats) stStats.textContent = msg;
+      if (stPage) stPage.textContent = msg;
+      if (interactive) { playFeedback_("sync_warn"); toast("請先到「一般設定與雲端」填妥 GAS 網址與金鑰"); }
+      return;
+    }
+    if (reloadBtn) { reloadBtn.disabled = true; reloadBtn.textContent = "讀取中…"; }
+    if (stStats) stStats.textContent = `${targetDate} 讀取雲端行事曆中…`;
+    if (stPage) stPage.textContent = `${targetDate} 讀取雲端行事曆中…`;
     try {
-      const data = await miaoJsonp(`${url}?action=cal_events&date=${encodeURIComponent(dateStr)}&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
+      const data = await miaoJsonp(`${url}?action=cal_events&date=${encodeURIComponent(targetDate)}&key=${encodeURIComponent(key)}`);
       if (data && data.ok && Array.isArray(data.events)) {
         remoteCalEvents = data.events.map(ev => ({
           ...ev,
           gcalId: ev.id || ev.gcalId || "",
-          date: String(ev.start || "").slice(0, 10) || dateStr,
+          date: String(ev.start || "").slice(0, 10) || targetDate,
           time: String(ev.start || "").slice(11, 16),
           source: "remote"
         }));
-        document.getElementById("v28CalStatus").textContent = `${dateStr} 共 ${remoteCalEvents.length} 筆雲端行程`;
-        document.getElementById("v28CalEventList").innerHTML = remoteCalEvents.map(ev => `<div class="v28-cal-event-row"><span>${ev.title}</span><span class="badge">${ev.time || "全天"}</span></div>`).join("");
+        const okMsg = `${targetDate} 共 ${remoteCalEvents.length} 筆雲端行程（已同步）`;
+        if (stStats) stStats.textContent = okMsg;
+        if (stPage) stPage.textContent = okMsg;
+        document.getElementById("v28CalEventList").innerHTML = remoteCalEvents.map(ev => `<div class="v28-cal-event-row"><span>${escHtml_(ev.title)}</span><span class="badge">${escHtml_(ev.time || "全天")}</span></div>`).join("");
         renderCalGrid();
+        if (interactive) { playFeedback_("sync_ok"); toast(`已讀取 ${remoteCalEvents.length} 筆雲端行程`); }
+      } else {
+        const errMsg = (data && data.error) ? `雲端回傳錯誤：${data.error}` : "雲端回傳格式異常";
+        if (stStats) stStats.textContent = errMsg;
+        if (stPage) stPage.textContent = errMsg;
+        if (interactive) { playFeedback_("sync_warn"); toast(errMsg); }
       }
-    } catch { document.getElementById("v28CalStatus").textContent = "無法讀取雲端行事曆，已顯示本機與待辦事件。"; }
+    } catch (err) {
+      const reason = err && err.message === "timeout" ? "連線逾時" : "網路或 JSONP 載入失敗";
+      const failMsg = `${targetDate} ${reason}，已顯示本機與待辦事件。`;
+      if (stStats) stStats.textContent = failMsg;
+      if (stPage) stPage.textContent = failMsg;
+      if (interactive) { playFeedback_("sync_warn"); toast(`重新讀取失敗（${reason}）`); }
+    } finally {
+      if (reloadBtn) { reloadBtn.disabled = false; reloadBtn.textContent = "重新讀取"; }
+    }
   }
 
   function parseVoiceIntoDraft(text) {
@@ -3185,9 +3227,14 @@ function dailyCalendarSummary() {
     document.getElementById("homeCalTodoTitle").value = ""; document.getElementById("homeCalTodoNote").value = "";
     saveState(); renderTodoLists(); renderCalGrid(); toast(syncCal ? "已登錄行事曆與待辦" : "已僅登錄待辦");
     if (syncCal && state.syncConfig.gasUrl && navigator.onLine) {
-      await postGas({ action: "add_calendar_event", event: { title, date, time, kind: cat, description: note, remindMin } });
-      await postGas({ action: "add_task", task: { title } });
-      setTimeout(() => pullRemoteCal(date), 1200);
+      try {
+        await postGas({ action: "add_calendar_event", event: { title, date, time, kind: cat, description: note, remindMin } });
+        await postGas({ action: "add_task", task: { title } });
+        setTimeout(() => pullRemoteCal(date, { interactive: false }), 1200);
+      } catch {
+        playFeedback_("sync_warn");
+        toast("雲端行程同步失敗，已保留本機紀錄");
+      }
     } else if (syncCal && !state.syncConfig.gasUrl) {
       toast("尚未設定 GAS 網址，僅存於本機");
     }
@@ -3345,8 +3392,13 @@ function dailyCalendarSummary() {
     saveCalBtn.textContent = syncCalChk.checked ? "＋ 登錄行事曆與待辦" : "＋ 僅登錄待辦";
   };
   if (syncCalChk) { syncCalChk.onchange = updateCalBtnLabel_; updateCalBtnLabel_(); }
-  document.getElementById("btnRefreshCalEvents").onclick = () => pullRemoteCal(document.getElementById("statsDateInput").value || todayStr());
-  document.getElementById("btnV33ReloadCal").onclick = () => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr());
+  document.getElementById("v33CalViewDate").onchange = e => {
+    const ds = (e.target.value || todayStr()).slice(0, 10);
+    renderCalGrid();
+    pullRemoteCal(ds, { interactive: false });
+  };
+  document.getElementById("btnRefreshCalEvents").onclick = () => pullRemoteCal(document.getElementById("statsDateInput").value || todayStr(), { interactive: true });
+  document.getElementById("btnV33ReloadCal").onclick = () => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr(), { interactive: true });
 
   document.getElementById("statsGranularityTabs").onclick = e => { const b = e.target.closest("[data-gran]"); if (!b) return; statsGran = b.dataset.gran; document.querySelectorAll("#statsGranularityTabs .stats-tab").forEach(x => x.classList.toggle("active", x === b)); renderStatsView(); };
   document.getElementById("v35PeriodTxList").onclick = e => {
