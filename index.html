@@ -477,9 +477,18 @@
               <input id="homeCalTodoTime" type="time" value="09:00" />
             </div>
             <input id="homeCalTodoNote" placeholder="備註（選填）" />
-            <label style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; color:#1d4ed8;">
-              <input type="checkbox" id="homeCalTodoSyncCal" checked style="width:auto;" /> 登錄到行事曆（並同步 Google Tasks）
-            </label>
+            <div class="row-2" style="align-items:center;">
+              <label style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; color:#1d4ed8;">
+                <input type="checkbox" id="homeCalTodoSyncCal" checked style="width:auto;" /> 登錄到行事曆（並同步 Tasks）
+              </label>
+              <select id="homeCalTodoRemindMin" aria-label="事前提醒" style="padding:5px 8px; font-size:12px;">
+                <option value="0">不提醒</option>
+                <option value="15">事前 15 分鐘</option>
+                <option value="30">事前 30 分鐘</option>
+                <option value="60" selected>事前 1 小時</option>
+                <option value="1440">事前 1 天</option>
+              </select>
+            </div>
             <button class="btn primary" id="btnSaveHomeCalTodo" style="background:#2563eb; border-color:#2563eb;">＋ 登錄行事曆與待辦</button>
           </div>
 
@@ -554,9 +563,8 @@
           <span style="font-weight:900; font-size:15px;">📅 Google 行事曆與待辦（共用子日曆）</span>
           <button class="btn sm" id="btnV33ReloadCal">重新讀取</button>
         </div>
-        <div class="row-2">
-          <input id="v33CalViewDate" type="date" />
-          <button class="btn sm primary" id="btnV33JumpCalHome" style="background:#2563eb; border-color:#2563eb;">＋ 回首頁新增</button>
+        <div>
+          <input id="v33CalViewDate" type="date" style="width:100%;" />
         </div>
         <div class="v37-cal-toolbar">
           <div class="v37-view-seg" id="v37CalViewSeg">
@@ -849,7 +857,16 @@
         <option value="reminder">🔔 固定帳單</option>
         <option value="event">📌 一般行程</option>
       </select>
-      <input id="editItemNote" placeholder="備註（選填）" />
+      <div class="row-2">
+        <select id="editItemRemindMin" aria-label="事前提醒">
+          <option value="0">不提醒</option>
+          <option value="15">事前 15 分鐘</option>
+          <option value="30">事前 30 分鐘</option>
+          <option value="60">事前 1 小時</option>
+          <option value="1440">事前 1 天</option>
+        </select>
+        <input id="editItemNote" placeholder="備註（選填）" />
+      </div>
     </div>
     <div id="editTxExtraFields" style="display:none; flex-direction:column; gap:10px;">
       <div class="row-2">
@@ -914,7 +931,7 @@ function doGet(e) {
     const dateStr = String((e && e.parameter && e.parameter.date) || '').slice(0, 10);
     const cal = getTargetCalendar_(cfg);
     const events = cal.getEvents(new Date(dateStr + 'T00:00:00'), new Date(dateStr + 'T23:59:59')).map(ev => ({
-      title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent()
+      id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent(), description: ev.getDescription() || ''
     }));
     return jsonOut_({ ok: true, events }, cb);
   }
@@ -938,12 +955,46 @@ function doPost(e) {
     if (body.action === 'add_calendar_event' && body.event) {
       const cal = getTargetCalendar_(cfg);
       const ev = body.event;
-      if (ev.allDay || !ev.time) cal.createAllDayEvent(ev.title, new Date(ev.date + 'T00:00:00'), { description: ev.description || '' });
+      let created;
+      if (ev.allDay || !ev.time) created = cal.createAllDayEvent(ev.title, new Date(ev.date + 'T00:00:00'), { description: ev.description || '' });
       else {
         const start = new Date(ev.date + 'T' + String(ev.time).slice(0, 5) + ':00');
-        const created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
-        if (ev.kind === 'reminder') created.addPopupReminder(60);
+        created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
+        const rem = Number(ev.remindMin || (ev.kind === 'reminder' ? 60 : 0)); if (rem > 0) created.addPopupReminder(rem);
       }
+      return jsonOut_({ ok: true, id: created ? created.getId() : '' });
+    }
+    if (body.action === 'update_calendar_event' && body.event) {
+      const cal = getTargetCalendar_(cfg);
+      const ev = body.event;
+      let target = null;
+      if (ev.gcalId) { try { target = cal.getEventById(ev.gcalId); } catch (err) {} }
+      if (target) {
+        target.setTitle(ev.title);
+        target.setDescription(ev.description || '');
+        if (!ev.allDay && ev.date && ev.time) {
+          const s = new Date(ev.date + 'T' + String(ev.time).slice(0, 5) + ':00');
+          target.setTime(s, new Date(s.getTime() + 3600000));
+        }
+        try {
+          target.removeAllReminders();
+          const rem = Number(ev.remindMin || 0);
+          if (rem > 0) target.addPopupReminder(rem);
+        } catch (err) {}
+      } else {
+        const start = new Date(ev.date + 'T' + String(ev.time || '09:00').slice(0, 5) + ':00');
+        const created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
+        const rem = Number(ev.remindMin || 0);
+        if (rem > 0) created.addPopupReminder(rem);
+      }
+      return jsonOut_({ ok: true });
+    }
+    if (body.action === 'delete_calendar_event' && (body.gcalId || body.id)) {
+      const cal = getTargetCalendar_(cfg);
+      try {
+        const target = cal.getEventById(String(body.gcalId || body.id));
+        if (target) target.deleteEvent();
+      } catch (err) {}
       return jsonOut_({ ok: true });
     }
     if (body.action === 'add_task' && body.task && typeof Tasks !== 'undefined') {
@@ -2261,12 +2312,25 @@ function dailyCalendarSummary() {
 
   function getMergedCalEvents() {
     const todoEvents = state.todos.filter(t => t.syncCal && t.date).map(t => ({
-      id: t.id, title: `${t.done ? "✓ " : "📌 "}${t.title}`, start: `${t.date}T${t.time || "09:00"}:00`, time: t.time || "09:00", source: "todo"
+      id: t.id, title: `${t.done ? "✓ " : "📌 "}${t.title}`, start: `${t.date}T${t.time || "09:00"}:00`, date: t.date, time: t.time || "09:00", source: "todo"
     }));
     const localEvents = state.calEvents.map(e => ({
-      ...e, start: `${e.date}T${e.time || "09:00"}:00`, time: e.time || "09:00", source: "local"
+      ...e, start: `${e.date}T${e.time || "09:00"}:00`, date: e.date, time: e.time || "09:00", source: "local"
     }));
-    return [...todoEvents, ...localEvents, ...remoteCalEvents];
+    const seen = new Set();
+    const out = [];
+    const normTitle_ = s => String(s || "").replace(/^[✓📌🔔\s]+/, "").trim();
+    [...remoteCalEvents, ...localEvents, ...todoEvents].forEach(ev => {
+      const ds = String(ev.date || ev.start || "").slice(0, 10);
+      const tm = String(ev.time || String(ev.start || "").slice(11, 16) || "").slice(0, 5);
+      const kGcal = ev.gcalId ? `g:${ev.gcalId}` : "";
+      const kText = `t:${ds}|${tm}|${normTitle_(ev.title)}`;
+      if ((kGcal && seen.has(kGcal)) || seen.has(kText)) return;
+      if (kGcal) seen.add(kGcal);
+      seen.add(kText);
+      out.push(ev);
+    });
+    return out;
   }
 
   function renderTodoLists() {
@@ -2315,8 +2379,14 @@ function dailyCalendarSummary() {
     const dayList = events.filter(x => String(x.start || "").slice(0, 10) === sel);
     document.getElementById("v33CalPageList").innerHTML = dayList.length
       ? dayList.map(ev => {
-        const editBtn = ev.source === "local" ? `<button class="btn sm" data-edit-cal="${ev.id}">編輯</button>` : (ev.source === "todo" ? `<button class="btn sm" data-edit-todo="${ev.id}">編輯</button>` : "");
-        return `<div class="v28-cal-event-row"><span><b>${escHtml_(ev.title)}</b></span><div class="item-actions"><span class="badge">${escHtml_(ev.time || String(ev.start || "").slice(11, 16) || "全天")}</span>${editBtn}</div></div>`;
+        const remMin = Number(ev.remindMin || 0);
+        const remTag = remMin > 0 ? `<span class="badge warn">⏰ ${remMin >= 1440 ? "1天前" : remMin + "分前"}</span>` : "";
+        const editBtn = ev.source === "local"
+          ? `<button class="btn sm" data-edit-cal="${escHtml_(ev.id)}">編輯</button><button class="btn sm danger" data-del-cal="${escHtml_(ev.id)}">刪</button>`
+          : (ev.source === "remote"
+            ? `<button class="btn sm" data-edit-remote="${escHtml_(ev.gcalId || ev.id)}">編輯</button><button class="btn sm danger" data-del-remote="${escHtml_(ev.gcalId || ev.id)}">刪</button>`
+            : (ev.source === "todo" ? `<button class="btn sm" data-edit-todo="${escHtml_(ev.id)}">編輯</button>` : ""));
+        return `<div class="v28-cal-event-row"><span><b>${escHtml_(ev.title)}</b></span><div class="item-actions">${remTag}<span class="badge">${escHtml_(ev.time || String(ev.start || "").slice(11, 16) || "全天")}</span>${editBtn}</div></div>`;
       }).join("")
       : '<div class="hint">此日尚無行事曆事件</div>';
   }
@@ -2387,6 +2457,18 @@ function dailyCalendarSummary() {
       document.getElementById("editItemNote").value = item.note || "";
       if (extraBox) extraBox.style.display = "flex";
       if (txBox) txBox.style.display = "none";
+    } else if (kind === "remote_cal") {
+      const ev = remoteCalEvents.find(x => String(x.gcalId || x.id) === String(id)); if (!ev) return;
+      editingTarget = { kind: "remote_cal", gcalId: ev.gcalId || ev.id };
+      document.getElementById("editModalTitle").textContent = "編輯 Google 日曆事件";
+      if (titleEl) { titleEl.style.display = ""; titleEl.value = ev.title || ""; }
+      document.getElementById("editItemDate").value = ev.date || String(ev.start || "").slice(0, 10) || todayStr();
+      document.getElementById("editItemTime").value = ev.time || String(ev.start || "").slice(11, 16) || "09:00";
+      document.getElementById("editItemCat").value = "event";
+      document.getElementById("editItemRemindMin").value = String(ev.remindMin ?? 60);
+      document.getElementById("editItemNote").value = ev.description || "";
+      if (extraBox) extraBox.style.display = "flex";
+      if (txBox) txBox.style.display = "none";
     } else {
       const ev = state.calEvents.find(x => x.id === id); if (!ev) return;
       editingTarget = { kind: "cal", id };
@@ -2395,6 +2477,7 @@ function dailyCalendarSummary() {
       document.getElementById("editItemDate").value = ev.date || todayStr();
       document.getElementById("editItemTime").value = ev.time || "09:00";
       document.getElementById("editItemCat").value = ev.kind || "event";
+      document.getElementById("editItemRemindMin").value = String(ev.remindMin ?? 60);
       document.getElementById("editItemNote").value = ev.description || "";
       if (extraBox) extraBox.style.display = "flex";
       if (txBox) txBox.style.display = "none";
@@ -2469,7 +2552,13 @@ function dailyCalendarSummary() {
     try {
       const data = await miaoJsonp(`${url}?action=cal_events&date=${encodeURIComponent(dateStr)}&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
       if (data && data.ok && Array.isArray(data.events)) {
-        remoteCalEvents = data.events.map(ev => ({ ...ev, time: String(ev.start || "").slice(11, 16) }));
+        remoteCalEvents = data.events.map(ev => ({
+          ...ev,
+          gcalId: ev.id || ev.gcalId || "",
+          date: String(ev.start || "").slice(0, 10) || dateStr,
+          time: String(ev.start || "").slice(11, 16),
+          source: "remote"
+        }));
         document.getElementById("v28CalStatus").textContent = `${dateStr} 共 ${remoteCalEvents.length} 筆雲端行程`;
         document.getElementById("v28CalEventList").innerHTML = remoteCalEvents.map(ev => `<div class="v28-cal-event-row"><span>${ev.title}</span><span class="badge">${ev.time || "全天"}</span></div>`).join("");
         renderCalGrid();
@@ -3089,19 +3178,65 @@ function dailyCalendarSummary() {
     const cat = document.getElementById("homeTodoCat").value;
     const note = document.getElementById("homeCalTodoNote").value.trim();
     const syncCal = Boolean(document.getElementById("homeCalTodoSyncCal").checked);
+    const remindMin = Number(document.getElementById("homeCalTodoRemindMin")?.value || 0);
     const id = uuid();
-    state.todos.unshift({ id, title, cat, date, time, note, done: false, syncCal });
-    if (syncCal) state.calEvents.unshift({ id: uuid(), title: (cat === "reminder" ? "🔔 " : "📌 ") + title, date, time, kind: cat, description: note });
+    state.todos.unshift({ id, title, cat, date, time, note, done: false, syncCal, remindMin });
+    if (syncCal) state.calEvents.unshift({ id: uuid(), title: (cat === "reminder" ? "🔔 " : "📌 ") + title, date, time, kind: cat, description: note, remindMin });
     document.getElementById("homeCalTodoTitle").value = ""; document.getElementById("homeCalTodoNote").value = "";
-    saveState(); renderTodoLists(); renderCalGrid(); toast("已登錄行事曆與待辦");
+    saveState(); renderTodoLists(); renderCalGrid(); toast(syncCal ? "已登錄行事曆與待辦" : "已僅登錄待辦");
     if (syncCal && state.syncConfig.gasUrl && navigator.onLine) {
-      await postGas({ action: "add_calendar_event", event: { title, date, time, kind: cat, description: note } });
+      await postGas({ action: "add_calendar_event", event: { title, date, time, kind: cat, description: note, remindMin } });
       await postGas({ action: "add_task", task: { title } });
+      setTimeout(() => pullRemoteCal(date), 1200);
+    } else if (syncCal && !state.syncConfig.gasUrl) {
+      toast("尚未設定 GAS 網址，僅存於本機");
     }
   };
   function handleTodoOrCalActions(e) {
     const edTodo = e.target.closest("[data-edit-todo]"); if (edTodo) { openEditModal("todo", edTodo.dataset.editTodo); return; }
     const edCal = e.target.closest("[data-edit-cal]"); if (edCal) { openEditModal("cal", edCal.dataset.editCal); return; }
+    const edRemote = e.target.closest("[data-edit-remote]"); if (edRemote) { openEditModal("remote_cal", edRemote.dataset.editRemote); return; }
+    const delRemote = e.target.closest("[data-del-remote]");
+    if (delRemote) {
+      const gid = delRemote.dataset.delRemote;
+      const ev = remoteCalEvents.find(x => String(x.gcalId || x.id) === String(gid));
+      if (!ev) return;
+      playFeedback_("danger_del");
+      if (!confirm(`確定要從 Google 日曆刪除「${ev.title}」嗎？`)) return;
+      remoteCalEvents = remoteCalEvents.filter(x => String(x.gcalId || x.id) !== String(gid));
+      renderCalGrid();
+      if (state.syncConfig.gasUrl && navigator.onLine) {
+        postGas({ action: "delete_calendar_event", gcalId: gid }).then(() => {
+          toast("已送出 Google 日曆刪除指令");
+          setTimeout(() => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr()), 1200);
+        }).catch(() => {
+          playFeedback_("sync_warn");
+          toast("Google 日曆刪除同步失敗，請稍後再試");
+        });
+      } else {
+        toast("離線或未設定 GAS，無法同步刪除 Google 日曆");
+      }
+      return;
+    }
+    const delCal = e.target.closest("[data-del-cal]");
+    if (delCal) {
+      const ev = state.calEvents.find(x => x.id === delCal.dataset.delCal);
+      if (!ev) return;
+      playFeedback_("danger_del");
+      if (!confirm(`確定要刪除行事曆事件「${ev.title}」嗎？`)) return;
+      state.calEvents = state.calEvents.filter(x => x.id !== ev.id);
+      saveState(); renderCalGrid();
+      if (ev.gcalId && state.syncConfig.gasUrl && navigator.onLine) {
+        postGas({ action: "delete_calendar_event", gcalId: ev.gcalId }).then(() => {
+          setTimeout(() => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr()), 1200);
+        }).catch(() => {
+          playFeedback_("sync_warn");
+          toast("Google 日曆刪除同步失敗，請稍後再試");
+        });
+      }
+      toast("已刪除行事曆事件");
+      return;
+    }
     const t = e.target.closest("[data-todo-toggle]");
     if (t) { const item = state.todos.find(x => x.id === t.dataset.todoToggle); if (item) { item.done = t.type === "checkbox" ? t.checked : true; saveState(); renderTodoLists(); renderCalGrid(); } return; }
     const d = e.target.closest("[data-todo-del]");
@@ -3165,8 +3300,34 @@ function dailyCalendarSummary() {
     const time = document.getElementById("editItemTime").value || "09:00";
     const cat = document.getElementById("editItemCat").value;
     const note = document.getElementById("editItemNote").value.trim();
-    if (editingTarget.kind === "todo") { const item = state.todos.find(x => x.id === editingTarget.id); if (item) Object.assign(item, { title, date, time, cat, note }); }
-    else { const ev = state.calEvents.find(x => x.id === editingTarget.id); if (ev) Object.assign(ev, { title, date, time, kind: cat, description: note }); }
+    const remindMin = Number(document.getElementById("editItemRemindMin")?.value || 0);
+    if (editingTarget.kind === "todo") { const item = state.todos.find(x => x.id === editingTarget.id); if (item) Object.assign(item, { title, date, time, cat, note, remindMin }); }
+    else if (editingTarget.kind === "remote_cal") {
+      const gid = editingTarget.gcalId;
+      const ev = remoteCalEvents.find(x => String(x.gcalId || x.id) === String(gid));
+      if (ev) Object.assign(ev, { title, date, time, description: note, remindMin, start: `${date}T${time}:00` });
+      if (state.syncConfig.gasUrl && navigator.onLine) {
+        postGas({ action: "update_calendar_event", event: { gcalId: gid, title, date, time, kind: cat, description: note, remindMin } }).then(() => {
+          setTimeout(() => pullRemoteCal(date), 1200);
+        }).catch(() => {
+          playFeedback_("sync_warn");
+          toast("Google 日曆更新同步失敗，請稍後再試");
+        });
+      }
+    } else {
+      const ev = state.calEvents.find(x => x.id === editingTarget.id);
+      if (ev) {
+        Object.assign(ev, { title, date, time, kind: cat, description: note, remindMin });
+        if (state.syncConfig.gasUrl && navigator.onLine) {
+          postGas({ action: ev.gcalId ? "update_calendar_event" : "add_calendar_event", event: { gcalId: ev.gcalId || "", title, date, time, kind: cat, description: note, remindMin } }).then(() => {
+            setTimeout(() => pullRemoteCal(date), 1200);
+          }).catch(() => {
+            playFeedback_("sync_warn");
+            toast("Google 日曆更新同步失敗，請稍後再試");
+          });
+        }
+      }
+    }
     editingTarget = null; document.getElementById("editModalBackdrop").classList.remove("open");
     saveState(); renderTodoLists(); renderCalGrid(); toast("已更新內容");
   };
@@ -3176,7 +3337,14 @@ function dailyCalendarSummary() {
   document.getElementById("v37CalToday").onclick = () => { document.getElementById("v33CalViewDate").value = todayStr(); renderCalGrid(); };
   document.getElementById("v37CalPrev").onclick = () => { const d = parseLocalDate(document.getElementById("v33CalViewDate").value); d.setDate(d.getDate() - (v37CalMode === "month" ? 30 : 7)); document.getElementById("v33CalViewDate").value = fmtDate(d); renderCalGrid(); };
   document.getElementById("v37CalNext").onclick = () => { const d = parseLocalDate(document.getElementById("v33CalViewDate").value); d.setDate(d.getDate() + (v37CalMode === "month" ? 30 : 7)); document.getElementById("v33CalViewDate").value = fmtDate(d); renderCalGrid(); };
-  document.getElementById("btnV33JumpCalHome").onclick = () => jumpToHomeCalTodo("已帶入首頁行事曆與待辦輸入");
+
+  const syncCalChk = document.getElementById("homeCalTodoSyncCal");
+  const saveCalBtn = document.getElementById("btnSaveHomeCalTodo");
+  const updateCalBtnLabel_ = () => {
+    if (!saveCalBtn || !syncCalChk) return;
+    saveCalBtn.textContent = syncCalChk.checked ? "＋ 登錄行事曆與待辦" : "＋ 僅登錄待辦";
+  };
+  if (syncCalChk) { syncCalChk.onchange = updateCalBtnLabel_; updateCalBtnLabel_(); }
   document.getElementById("btnRefreshCalEvents").onclick = () => pullRemoteCal(document.getElementById("statsDateInput").value || todayStr());
   document.getElementById("btnV33ReloadCal").onclick = () => pullRemoteCal(document.getElementById("v33CalViewDate").value || todayStr());
 
