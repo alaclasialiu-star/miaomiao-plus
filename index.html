@@ -908,7 +908,22 @@
 <script>
 (() => {
   const STORAGE_KEY = "miaomiao_ledger_v41";
-  const GAS_TEMPLATE = `function getConfig_() {
+  const GAS_TEMPLATE = `const DEFAULT_TX_HEADERS_ = [
+  'tx_id',
+  'ledger_id',
+  'type',
+  'amount',
+  'category',
+  'payment',
+  'note',
+  'actor',
+  'device_os',
+  'created_at',
+  'updated_at',
+  'deleted'
+];
+
+function getConfig_() {
   const props = PropertiesService.getScriptProperties();
   return {
     sharedKey: props.getProperty('SHARED_KEY') || '',
@@ -919,26 +934,37 @@
       .filter(Boolean)
   };
 }
+
 function timingSafeEqual_(a, b) {
-  a = String(a || ''); b = String(b || '');
+  a = String(a || '');
+  b = String(b || '');
   if (a.length !== b.length) return false;
   let d = 0;
   for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+
 function getTargetCalendar_(cfg) {
-  return cfg.calendarId ? CalendarApp.getCalendarById(cfg.calendarId) : CalendarApp.getDefaultCalendar();
+  return cfg.calendarId
+    ? CalendarApp.getCalendarById(cfg.calendarId)
+    : CalendarApp.getDefaultCalendar();
 }
+
 function jsonOut_(obj, cb) {
   const s = JSON.stringify(obj);
   if (cb && /^[A-Za-z_$][0-9A-Za-z_$]{0,80}$/.test(cb)) {
-    return ContentService.createTextOutput(cb + '(' + s + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+    return ContentService
+      .createTextOutput(cb + '(' + s + ');')
+      .setMimeType(ContentService.MimeType.JAVASCRIPT);
   }
-  return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
+  return ContentService
+    .createTextOutput(s)
+    .setMimeType(ContentService.MimeType.JSON);
 }
+
 function parseDayBounds_(rawDate) {
   const s = String(rawDate || '').slice(0, 10);
-  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(s)
+  const dateStr = /^\\d{4}-\\d{2}-\\d{2}$/.test(s)
     ? s
     : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -948,6 +974,32 @@ function parseDayBounds_(rawDate) {
     endOfDay: new Date(y, m - 1, d, 23, 59, 59, 999)
   };
 }
+
+function getOrInitTransactionsHeaders_(sheet) {
+  const lastCol = sheet.getLastColumn();
+  if (sheet.getLastRow() === 0 || lastCol === 0) {
+    sheet.getRange(1, 1, 1, DEFAULT_TX_HEADERS_.length).setValues([DEFAULT_TX_HEADERS_]);
+    return DEFAULT_TX_HEADERS_.slice();
+  }
+  const rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const headers = rawHeaders.map(h => String(h || '').trim());
+  if (headers.every(h => !h)) {
+    sheet.getRange(1, 1, 1, DEFAULT_TX_HEADERS_.length).setValues([DEFAULT_TX_HEADERS_]);
+    return DEFAULT_TX_HEADERS_.slice();
+  }
+  return headers;
+}
+
+function resolveTxField_(tx, headerName) {
+  if (tx && Object.prototype.hasOwnProperty.call(tx, headerName) && tx[headerName] !== undefined) {
+    return tx[headerName];
+  }
+  if (headerName === 'device_os') {
+    return (tx && (tx.deviceOs ?? tx.os ?? tx.platform)) ?? '';
+  }
+  return '';
+}
+
 function doGet(e) {
   const cfg = getConfig_();
   const cb = e && e.parameter ? e.parameter.callback : '';
@@ -959,17 +1011,30 @@ function doGet(e) {
     const { startOfDay, endOfDay } = parseDayBounds_(e && e.parameter && e.parameter.date);
     const cal = getTargetCalendar_(cfg);
     const events = cal.getEvents(startOfDay, endOfDay).map(ev => ({
-      id: ev.getId(), title: ev.getTitle(), start: Utilities.formatDate(ev.getStartTime(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"), end: Utilities.formatDate(ev.getEndTime(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"), allDay: ev.isAllDayEvent(), description: ev.getDescription() || ''
+      id: ev.getId(),
+      title: ev.getTitle(),
+      start: Utilities.formatDate(ev.getStartTime(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"),
+      end: Utilities.formatDate(ev.getEndTime(), 'Asia/Taipei', "yyyy-MM-dd'T'HH:mm:ss+08:00"),
+      allDay: ev.isAllDayEvent(),
+      description: ev.getDescription() || ''
     }));
     return jsonOut_({ ok: true, events }, cb);
   }
+
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
   const rows = sheet.getDataRange().getValues();
-  const headers = rows.shift() || [];
-  const items = rows.map(r => Object.fromEntries(headers.map((h, i) => [h, r[i]])));
+  const headers = (rows.shift() || []).map(h => String(h || '').trim());
+  const items = rows.map(r => {
+    const obj = {};
+    headers.forEach((h, i) => {
+      if (h) obj[h] = r[i];
+    });
+    return obj;
+  });
   return jsonOut_({ ok: true, items }, cb);
 }
+
 function doPost(e) {
   let body = {};
   try {
@@ -981,6 +1046,7 @@ function doPost(e) {
   if (!cfg.sharedKey || !timingSafeEqual_((body.key || ''), cfg.sharedKey)) {
     return jsonOut_({ ok: false, error: 'invalid key' });
   }
+
   const lock = LockService.getScriptLock();
   lock.waitLock(5000);
   try {
@@ -990,21 +1056,26 @@ function doPost(e) {
       const ev = body.event;
       const { startOfDay } = parseDayBounds_(ev.date);
       let created;
-      if (ev.allDay || !ev.time) created = cal.createAllDayEvent(ev.title, startOfDay, { description: ev.description || '' });
-      else {
+      if (ev.allDay || !ev.time) {
+        created = cal.createAllDayEvent(ev.title, startOfDay, { description: ev.description || '' });
+      } else {
         const [hh, mm] = String(ev.time).slice(0, 5).split(':').map(Number);
         const start = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), startOfDay.getDate(), hh || 9, mm || 0, 0);
         created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
-        const rem = Number(ev.remindMin || (ev.kind === 'reminder' ? 60 : 0)); if (rem > 0) created.addPopupReminder(rem);
+        const rem = Number(ev.remindMin || (ev.kind === 'reminder' ? 60 : 0));
+        if (rem > 0) created.addPopupReminder(rem);
       }
       return jsonOut_({ ok: true, id: created ? created.getId() : '' });
     }
+
     if (body.action === 'update_calendar_event' && body.event) {
       const cal = getTargetCalendar_(cfg);
       const ev = body.event;
       const { startOfDay } = parseDayBounds_(ev.date);
       let target = null;
-      if (ev.gcalId) { try { target = cal.getEventById(ev.gcalId); } catch (err) {} }
+      if (ev.gcalId) {
+        try { target = cal.getEventById(ev.gcalId); } catch (err) {}
+      }
       if (target) {
         target.setTitle(ev.title);
         target.setDescription(ev.description || '');
@@ -1022,6 +1093,7 @@ function doPost(e) {
       }
       return jsonOut_({ ok: false, error: 'event not found' });
     }
+
     if (body.action === 'delete_calendar_event' && (body.gcalId || body.id)) {
       const cal = getTargetCalendar_(cfg);
       try {
@@ -1030,36 +1102,70 @@ function doPost(e) {
       } catch (err) {}
       return jsonOut_({ ok: true });
     }
+
     if (body.action === 'add_task' && body.task && typeof Tasks !== 'undefined') {
       Tasks.Tasks.insert({ title: String(body.task.title || '') }, '@default');
       return jsonOut_({ ok: true });
     }
+
     const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
-    const headers = ['tx_id','ledger_id','type','amount','category','payment','note','actor','created_at','updated_at','deleted'];
-    if (sheet.getLastRow() === 0) sheet.appendRow(headers);
-    const data = sheet.getDataRange().getValues();
-    const map = new Map();
-    for (let i = 1; i < data.length; i++) map.set(String(data[i][0]), i + 1);
-    (body.transactions || []).forEach(t => {
-      const row = headers.map(h => t[h] ?? '');
-      const idx = map.get(String(t.tx_id));
-      if (idx) sheet.getRange(idx, 1, 1, headers.length).setValues([row]);
-      else sheet.appendRow(row);
+    const headers = getOrInitTransactionsHeaders_(sheet);
+    const txIdColIdx = headers.indexOf('tx_id');
+    const idLookupIdx = txIdColIdx >= 0 ? txIdColIdx : 0;
+
+    const lastRow = sheet.getLastRow();
+    const rowMap = new Map();
+    if (lastRow >= 2) {
+      const existingIds = sheet.getRange(2, idLookupIdx + 1, lastRow - 1, 1).getValues();
+      for (let i = 0; i < existingIds.length; i++) {
+        const idVal = String(existingIds[i][0] || '').trim();
+        if (idVal) rowMap.set(idVal, i + 2);
+      }
+    }
+
+    const incoming = Array.isArray(body.transactions) ? body.transactions : [];
+    const appends = [];
+
+    incoming.forEach(t => {
+      if (!t) return;
+      const row = headers.map(h => (h ? resolveTxField_(t, h) : ''));
+      const txId = String(t.tx_id || '').trim();
+      const existingRow = txId ? rowMap.get(txId) : undefined;
+      if (existingRow) {
+        sheet.getRange(existingRow, 1, 1, headers.length).setValues([row]);
+      } else {
+        appends.push(row);
+        if (txId) rowMap.set(txId, sheet.getLastRow() + appends.length);
+      }
     });
-    return jsonOut_({ ok: true });
+
+    if (appends.length > 0) {
+      const startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, appends.length, headers.length).setValues(appends);
+    }
+
+    return jsonOut_({ ok: true, headers });
   } finally {
     lock.releaseLock();
   }
 }
+
 function dailyCalendarSummary() {
   const cfg = getConfig_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName('transactions');
   if (!sheet || sheet.getLastRow() < 2) return;
   const rows = sheet.getDataRange().getValues();
-  const headers = rows.shift();
+  const headers = (rows.shift() || []).map(h => String(h || '').trim());
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-  const txs = rows.map(r => Object.fromEntries(headers.map((h, i) => [h, r[i]])))
+  const txs = rows
+    .map(r => {
+      const obj = {};
+      headers.forEach((h, i) => {
+        if (h) obj[h] = r[i];
+      });
+      return obj;
+    })
     .filter(t => String(t.created_at || '').slice(0, 10) === today && String(t.deleted) !== 'true' && t.type === 'expense');
   if (!txs.length) return;
   const total = txs.reduce((s, t) => s + Number(t.amount || 0), 0);
