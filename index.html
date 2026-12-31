@@ -117,17 +117,18 @@
   .v16-pill-btn { padding: 4px 8px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #334155; font-size: 11px; font-weight: 800; cursor: pointer; }
   .v16-pill-btn.active { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
   .v16-pill-btn.save-mode { background: #dcfce7; border-color: #4ade80; color: #166534; }
-  .v16-chg-pop { display: none; align-items: center; gap: 5px; flex-wrap: wrap; padding: 6px 8px; border-radius: 10px; background: #fffbeb; border: 1px solid #fcd34d; font-size: 11px; flex-shrink: 0; }
+  .v16-chg-pop { display: none; align-items: center; gap: 4px; flex-wrap: nowrap; overflow-x: auto; padding: 4px 6px; border-radius: 9px; background: #fffbeb; border: 1px solid #fcd34d; font-size: 11px; flex-shrink: 0; white-space: nowrap; }
+  .v16-chg-pop .v16-pill-btn { padding: 3px 6px; font-size: 11px; flex-shrink: 0; }
   .v16-chg-pop.open { display: flex; }
 
-  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 68px; overflow-y: auto; flex-shrink: 0; }
+  .cat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; max-height: 64px; overflow-y: auto; flex-shrink: 0; }
   .cat-chip { padding: 5px 3px; border-radius: 9px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11.5px; font-weight: 800; text-align: center; cursor: pointer; }
   .cat-chip.active { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
   .numpad { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 4px; }
-  .key { height: 100%; min-height: 34px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: clamp(16px, 4.2vw, 22px); font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 #e2e8f0; }
+  .key { height: 100%; min-height: 30px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; font-size: clamp(16px, 4.2vw, 21px); font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 0 #e2e8f0; }
   .key:active { transform: translateY(2px); box-shadow: none; }
   .key.fn { background: #f1f5f9; font-size: 13px; color: #334155; }
-  .key.save { grid-column: span 3; min-height: 40px; background: #0f766e; color: #fff; border-color: #0f766e; font-size: 16px; box-shadow: 0 3px 0 #115e59; }
+  .key.save { grid-column: span 3; min-height: 36px; background: #0f766e; color: #fff; border-color: #0f766e; font-size: 15.5px; box-shadow: 0 3px 0 #115e59; }
 
   .btn { padding: 9px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff; color: var(--ink); font-weight: 800; font-size: 13px; cursor: pointer; }
   .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
@@ -199,9 +200,9 @@
   .v37-upcoming-chips { display: flex; gap: 6px; overflow-x: auto; }
   .v37-upcoming-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: #fff; border: 1px solid #5eead4; font-size: 11.5px; font-weight: 700; color: #115e59; cursor: pointer; }
 
-  .pet-系-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 8px; }
-  .pet-系-tab { padding: 7px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 11.5px; font-weight: 800; cursor: pointer; }
-  .pet-系-tab.active { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .pet-系-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 10px; border-bottom: 2px solid var(--line); padding: 0 2px; }
+  .pet-系-tab { padding: 8px 4px; border-radius: 10px 10px 0 0; border: 1.5px solid transparent; border-bottom: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; cursor: pointer; position: relative; bottom: -2px; }
+  .pet-系-tab.active { background: #f0fdfa; color: #0f766e; border-color: var(--line); border-bottom: 2px solid #f0fdfa; }
   .cat-variant-bar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 10px; }
   @media (min-width: 520px) { .cat-variant-bar { grid-template-columns: repeat(4, 1fr); } }
   .cat-var-btn { padding: 8px 6px; border-radius: 12px; border: 1.5px solid var(--line); background: #f8fafc; font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -419,7 +420,6 @@
             <button class="btn sm" id="btnLearnAlias">＋記住別名</button>
             <button class="v16-pill-btn" id="btnToggleChange" type="button">🪙 智慧找零</button>
             <button class="v16-pill-btn" id="btnToggleSavedMode" type="button">🎉 省下來也算</button>
-            <span class="hint" id="v16VoucherInline" style="margin-left:auto; font-weight:700; white-space:nowrap;">🎫 補記券 2</span>
           </div>
 
           <div class="v16-chg-pop" id="v16ChangePop">
@@ -427,7 +427,7 @@
             <button class="v16-pill-btn active" data-pay="100" type="button">100</button>
             <button class="v16-pill-btn" data-pay="500" type="button">500</button>
             <button class="v16-pill-btn" data-pay="1000" type="button">1000</button>
-            <input id="v16ChangeInput" type="number" placeholder="找回" style="width:74px; padding:3px 6px; font-size:11px;" />
+            <input id="v16ChangeInput" type="number" placeholder="找回" style="width:60px; padding:2px 5px; font-size:11px !important; flex-shrink:0;" />
             <button class="v16-pill-btn active" id="btnCalcChange" type="button">套用花費</button>
           </div>
 
@@ -481,13 +481,16 @@
               <label style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px; color:#1d4ed8;">
                 <input type="checkbox" id="homeCalTodoSyncCal" checked style="width:auto;" /> 登錄到行事曆（並同步 Tasks）
               </label>
-              <select id="homeCalTodoRemindMin" aria-label="事前提醒" style="padding:5px 8px; font-size:12px;">
-                <option value="0">不提醒</option>
-                <option value="15">事前 15 分鐘</option>
-                <option value="30">事前 30 分鐘</option>
-                <option value="60" selected>事前 1 小時</option>
-                <option value="1440">事前 1 天</option>
-              </select>
+              <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+                <span style="font-size:12px; font-weight:800; color:#1d4ed8; white-space:nowrap;">提醒</span>
+                <select id="homeCalTodoRemindMin" aria-label="事前提醒" style="flex:1; min-width:0; padding:5px 7px; font-size:12px;">
+                  <option value="0">不提醒</option>
+                  <option value="15">事前 15 分鐘</option>
+                  <option value="30">事前 30 分鐘</option>
+                  <option value="60" selected>事前 1 小時</option>
+                  <option value="1440">事前 1 天</option>
+                </select>
+              </div>
             </div>
             <button class="btn primary" id="btnSaveHomeCalTodo" style="background:#2563eb; border-color:#2563eb;">＋ 登錄行事曆與待辦</button>
           </div>
@@ -858,13 +861,16 @@
         <option value="event">📌 一般行程</option>
       </select>
       <div class="row-2">
-        <select id="editItemRemindMin" aria-label="事前提醒">
-          <option value="0">不提醒</option>
-          <option value="15">事前 15 分鐘</option>
-          <option value="30">事前 30 分鐘</option>
-          <option value="60">事前 1 小時</option>
-          <option value="1440">事前 1 天</option>
-        </select>
+        <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+          <span style="font-size:12px; font-weight:800; color:#475569; white-space:nowrap;">提醒</span>
+          <select id="editItemRemindMin" aria-label="事前提醒" style="flex:1; min-width:0;">
+            <option value="0">不提醒</option>
+            <option value="15">事前 15 分鐘</option>
+            <option value="30">事前 30 分鐘</option>
+            <option value="60">事前 1 小時</option>
+            <option value="1440">事前 1 天</option>
+          </select>
+        </div>
         <input id="editItemNote" placeholder="備註（選填）" />
       </div>
     </div>
@@ -900,7 +906,10 @@
   return {
     sharedKey: props.getProperty('SHARED_KEY') || '',
     calendarId: props.getProperty('CALENDAR_ID') || '',
-    allowedActors: (props.getProperty('ALLOWED_ACTORS') || 'husband,wife').split(',').map(s => s.trim()).filter(Boolean)
+    allowedActors: (props.getProperty('ALLOWED_ACTORS') || 'husband,wife')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean)
   };
 }
 function timingSafeEqual_(a, b) {
@@ -920,6 +929,18 @@ function jsonOut_(obj, cb) {
   }
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
 }
+function parseDayBounds_(rawDate) {
+  const s = String(rawDate || '').slice(0, 10);
+  const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(s)
+    ? s
+    : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return {
+    dateStr,
+    startOfDay: new Date(y, m - 1, d, 0, 0, 0, 0),
+    endOfDay: new Date(y, m - 1, d, 23, 59, 59, 999)
+  };
+}
 function doGet(e) {
   const cfg = getConfig_();
   const cb = e && e.parameter ? e.parameter.callback : '';
@@ -928,15 +949,10 @@ function doGet(e) {
   }
   const action = (e && e.parameter && e.parameter.action) || 'sync';
   if (action === 'cal_events') {
-    const rawDate = String((e && e.parameter && e.parameter.date) || '').slice(0, 10);
-    const dateStr = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
-    const parts = dateStr.split('-').map(Number);
-    const tz = Session.getScriptTimeZone();
-    const startOfDay = new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
-    const endOfDay = new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59, 999);
+    const { startOfDay, endOfDay } = parseDayBounds_(e && e.parameter && e.parameter.date);
     const cal = getTargetCalendar_(cfg);
     const events = cal.getEvents(startOfDay, endOfDay).map(ev => ({
-      id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent(), description: ev.getDescription() || '', tz: tz
+      id: ev.getId(), title: ev.getTitle(), start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: ev.isAllDayEvent(), description: ev.getDescription() || ''
     }));
     return jsonOut_({ ok: true, events }, cb);
   }
@@ -965,10 +981,12 @@ function doPost(e) {
     if (body.action === 'add_calendar_event' && body.event) {
       const cal = getTargetCalendar_(cfg);
       const ev = body.event;
+      const { startOfDay } = parseDayBounds_(ev.date);
       let created;
-      if (ev.allDay || !ev.time) created = cal.createAllDayEvent(ev.title, new Date(ev.date + 'T00:00:00'), { description: ev.description || '' });
+      if (ev.allDay || !ev.time) created = cal.createAllDayEvent(ev.title, startOfDay, { description: ev.description || '' });
       else {
-        const start = new Date(ev.date + 'T' + String(ev.time).slice(0, 5) + ':00');
+        const [hh, mm] = String(ev.time).slice(0, 5).split(':').map(Number);
+        const start = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), startOfDay.getDate(), hh || 9, mm || 0, 0);
         created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
         const rem = Number(ev.remindMin || (ev.kind === 'reminder' ? 60 : 0)); if (rem > 0) created.addPopupReminder(rem);
       }
@@ -977,13 +995,15 @@ function doPost(e) {
     if (body.action === 'update_calendar_event' && body.event) {
       const cal = getTargetCalendar_(cfg);
       const ev = body.event;
+      const { startOfDay } = parseDayBounds_(ev.date);
       let target = null;
       if (ev.gcalId) { try { target = cal.getEventById(ev.gcalId); } catch (err) {} }
       if (target) {
         target.setTitle(ev.title);
         target.setDescription(ev.description || '');
-        if (!ev.allDay && ev.date && ev.time) {
-          const s = new Date(ev.date + 'T' + String(ev.time).slice(0, 5) + ':00');
+        if (!ev.allDay && ev.time) {
+          const [hh, mm] = String(ev.time).slice(0, 5).split(':').map(Number);
+          const s = new Date(startOfDay.getFullYear(), startOfDay.getMonth(), startOfDay.getDate(), hh || 9, mm || 0, 0);
           target.setTime(s, new Date(s.getTime() + 3600000));
         }
         try {
@@ -991,13 +1011,9 @@ function doPost(e) {
           const rem = Number(ev.remindMin || 0);
           if (rem > 0) target.addPopupReminder(rem);
         } catch (err) {}
-      } else {
-        const start = new Date(ev.date + 'T' + String(ev.time || '09:00').slice(0, 5) + ':00');
-        const created = cal.createEvent(ev.title, start, new Date(start.getTime() + 3600000), { description: ev.description || '' });
-        const rem = Number(ev.remindMin || 0);
-        if (rem > 0) created.addPopupReminder(rem);
+        return jsonOut_({ ok: true });
       }
-      return jsonOut_({ ok: true });
+      return jsonOut_({ ok: false, error: 'event not found' });
     }
     if (body.action === 'delete_calendar_event' && (body.gcalId || body.id)) {
       const cal = getTargetCalendar_(cfg);
@@ -1040,7 +1056,8 @@ function dailyCalendarSummary() {
     .filter(t => String(t.created_at || '').slice(0, 10) === today && String(t.deleted) !== 'true' && t.type === 'expense');
   if (!txs.length) return;
   const total = txs.reduce((s, t) => s + Number(t.amount || 0), 0);
-  getTargetCalendar_(cfg).createAllDayEvent('💰 ' + today.slice(5) + ' 支出 $' + total, new Date(today + 'T00:00:00'));
+  const { startOfDay } = parseDayBounds_(today);
+  getTargetCalendar_(cfg).createAllDayEvent('💰 ' + today.slice(5) + ' 支出 $' + total, startOfDay);
 }`;
 
   const LEDGER_CATEGORIES = {
@@ -2024,7 +2041,6 @@ function dailyCalendarSummary() {
     document.getElementById("coinText").textContent = `🪙 ${state.pet.coins} 幣`;
     document.getElementById("streakBadge").textContent = `🔥 連續 ${state.pet.streak} 天`;
     document.getElementById("makeupCount").textContent = String(state.encourage.makeupVouchers);
-    document.getElementById("v16VoucherInline").textContent = `🎫 補記券 ${state.encourage.makeupVouchers}`;
     document.getElementById("savedTotalText").textContent = `$${Number(state.encourage.savedTotal || 0).toLocaleString()}`;
     document.getElementById("savedCountText").textContent = String(state.encourage.savedCount || 0);
 
