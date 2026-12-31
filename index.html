@@ -887,7 +887,13 @@
         <input id="editTxDate" type="date" />
         <input id="editTxTime" type="time" />
       </div>
-      <select id="editTxCat" aria-label="分類"></select>
+      <div class="row-2">
+        <select id="editTxCat" aria-label="分類"></select>
+        <select id="editTxActor" aria-label="記錄者">
+          <option value="husband">👨 老公記</option>
+          <option value="wife">👩 老婆記</option>
+        </select>
+      </div>
       <input id="editTxNote" placeholder="品項/備註" />
     </div>
     <div class="row-2">
@@ -2277,7 +2283,7 @@ function dailyCalendarSummary() {
     const dList = document.getElementById("v35PeriodTxList");
     if (statsGran === "day") {
       document.getElementById("v35DetailCount").textContent = `${periodTxs.length} 筆`;
-      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${escHtml_(t.note || t.category)} <span class="badge">${escHtml_(t.category)}</span></div><div class="tx-sub">${escHtml_((t.created_at || "").replace("T", " ").slice(0, 16))}</div></div><div style="display:flex;align-items:center;gap:6px;"><div class="tx-amt ${escHtml_(t.type)}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div><div class="item-actions"><button class="btn sm" type="button" data-edit-tx="${escHtml_(t.tx_id)}">編輯</button><button class="btn sm danger" type="button" data-del-tx="${escHtml_(t.tx_id)}">刪</button></div></div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
+      dList.innerHTML = periodTxs.length ? periodTxs.map(t => `<div class="tx-item"><div><div class="tx-title">${escHtml_(t.note || t.category)} <span class="badge">${escHtml_(t.category)}</span></div><div class="tx-sub">${escHtml_((t.created_at || "").replace("T", " ").slice(0, 16))} · ${t.actor === "wife" ? "👩 老婆記" : (t.actor === "husband" ? "👨 老公記" : "👤 未指定")}</div></div><div style="display:flex;align-items:center;gap:6px;"><div class="tx-amt ${escHtml_(t.type)}">${t.type === "expense" ? "-" : "+"}$${Number(t.amount).toLocaleString()}</div><div class="item-actions"><button class="btn sm" type="button" data-edit-tx="${escHtml_(t.tx_id)}">編輯</button><button class="btn sm danger" type="button" data-del-tx="${escHtml_(t.tx_id)}">刪</button></div></div></div>`).join("") : '<div class="hint" style="text-align:center;">當日尚無明細</div>';
     } else {
       document.getElementById("v35DetailCount").textContent = `${mergedRows.length} 組`;
       dList.innerHTML = mergedRows.length ? mergedRows.map(r => `<div class="tx-item"><div><div class="tx-title">${r.title}</div><div class="tx-sub">${r.sub}</div></div><div class="tx-amt ${type}">${type === "expense" ? "-" : "+"}$${r.amt.toLocaleString()}</div></div>`).join("") : '<div class="hint" style="text-align:center;">此區間尚無明細</div>';
@@ -2461,6 +2467,7 @@ function dailyCalendarSummary() {
       if (!cats.includes(curCat)) cats.unshift(curCat);
       catSel.innerHTML = cats.map(c => `<option value="${escHtml_(c)}">${escHtml_(c)}</option>`).join("");
       catSel.value = curCat;
+      document.getElementById("editTxActor").value = (tx.actor === "wife" || tx.actor === "husband") ? tx.actor : (document.getElementById("actorSelect")?.value || "husband");
       document.getElementById("editTxNote").value = tx.note || "";
     } else if (kind === "cat") {
       const ledgerId = extra?.ledgerId || state.ledger;
@@ -2540,13 +2547,22 @@ function dailyCalendarSummary() {
           await new Promise(r => setTimeout(r, attempt === 0 ? 1200 : 1800));
           const ver = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
           if (ver && ver.ok && Array.isArray(ver.items)) {
+            const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
+            ver.items.forEach(item => {
+              const id = String(item.tx_id || "");
+              if (!id) return;
+              const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
+              const cur = map.get(id);
+              if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
+            });
+            state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
             const ack = new Set(ver.items.map(x => String(x.tx_id)));
             state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
             if (!state.pendingQueue.length) break;
           }
         }
       }
-      state.lastSync = new Date().toISOString(); saveState();
+      state.lastSync = new Date().toISOString(); checkMilestones(); saveState(); renderStatsView(); renderPet();
       if (showToast) { playFeedback_(state.pendingQueue.length ? "sync_warn" : "sync_ok"); toast(state.pendingQueue.length ? "已送出，尚有待確認筆數" : "同步完成"); }
     } catch { saveState(); if (showToast) { playFeedback_("sync_warn"); toast("同步尚未確認，已保留佇列"); } }
     finally { syncInFlight = false; }
@@ -2570,7 +2586,7 @@ function dailyCalendarSummary() {
           const r = remoteMap.get(String(q.tx_id));
           return !(r && String(r.updated_at || "") >= String(q.updated_at || ""));
         });
-        saveState(); renderStatsView(); renderPet();
+        checkMilestones(); saveState(); renderStatsView(); renderPet();
       }
     } catch {}
   }
@@ -3336,6 +3352,7 @@ function dailyCalendarSummary() {
       tx.type = document.getElementById("editTxType").value || "expense";
       tx.amount = amt;
       tx.category = (document.getElementById("editTxCat").value || "").trim() || "其他";
+      tx.actor = document.getElementById("editTxActor").value || tx.actor || "husband";
       tx.note = (document.getElementById("editTxNote").value || "").trim() || tx.category;
       tx.created_at = `${dVal}T${tVal}`;
       tx.updated_at = new Date().toISOString();
@@ -3343,6 +3360,7 @@ function dailyCalendarSummary() {
       const statsDateEl = document.getElementById("statsDateInput");
       if (statsDateEl && statsDateEl.value !== dVal) statsDateEl.value = dVal;
       closeEditModal_();
+      checkMilestones();
       saveState(); renderStatsView(); renderPet();
       playFeedback_(tx.type === "income" ? "save_inc" : "save_exp");
       toast("已更新帳務明細");
