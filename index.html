@@ -1000,6 +1000,43 @@ function resolveTxField_(tx, headerName) {
   return '';
 }
 
+function readPetStateSheet_(ss) {
+  const sheet = ss.getSheetByName('pet_state');
+  if (!sheet || sheet.getLastRow() < 2) return null;
+  const raw = String(sheet.getRange(2, 2).getValue() || '').trim();
+  const updatedAt = String(sheet.getRange(2, 1).getValue() || '').trim();
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    return {
+      updated_at: updatedAt || parsed.updated_at || '',
+      pet: parsed.pet || null,
+      encourage: parsed.encourage || null
+    };
+  } catch (err) {
+    return null;
+  }
+}
+
+function writePetStateSheet_(ss, payload) {
+  const sheet = ss.getSheetByName('pet_state') || ss.insertSheet('pet_state');
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, 3).setValues([['updated_at', 'state_json', 'actor']]);
+  }
+  const incomingUpdated = String(payload.updated_at || new Date().toISOString());
+  const existing = readPetStateSheet_(ss);
+  if (existing && existing.updated_at && existing.updated_at > incomingUpdated) {
+    return { applied: false, state: existing };
+  }
+  const stored = {
+    updated_at: incomingUpdated,
+    pet: payload.pet || null,
+    encourage: payload.encourage || null
+  };
+  sheet.getRange(2, 1, 1, 3).setValues([[incomingUpdated, JSON.stringify(stored), String(payload.actor || '')]]);
+  return { applied: true, state: stored };
+}
+
 function doGet(e) {
   const cfg = getConfig_();
   const cb = e && e.parameter ? e.parameter.callback : '';
@@ -1022,6 +1059,11 @@ function doGet(e) {
   }
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (action === 'pet_state') {
+    const petState = readPetStateSheet_(ss);
+    return jsonOut_({ ok: true, pet_state: petState }, cb);
+  }
+
   const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
   const rows = sheet.getDataRange().getValues();
   const headers = (rows.shift() || []).map(h => String(h || '').trim());
@@ -1032,7 +1074,8 @@ function doGet(e) {
     });
     return obj;
   });
-  return jsonOut_({ ok: true, items }, cb);
+  const petState = readPetStateSheet_(ss);
+  return jsonOut_({ ok: true, items, pet_state: petState }, cb);
 }
 
 function doPost(e) {
@@ -1108,6 +1151,11 @@ function doPost(e) {
       return jsonOut_({ ok: true });
     }
 
+    if (body.action === 'save_pet_state' && body.pet_state) {
+      const res = writePetStateSheet_(ss, body.pet_state);
+      return jsonOut_({ ok: true, pet_state: res.state, applied: res.applied });
+    }
+
     const sheet = ss.getSheetByName('transactions') || ss.insertSheet('transactions');
     const headers = getOrInitTransactionsHeaders_(sheet);
     const txIdColIdx = headers.indexOf('tx_id');
@@ -1144,7 +1192,12 @@ function doPost(e) {
       sheet.getRange(startRow, 1, appends.length, headers.length).setValues(appends);
     }
 
-    return jsonOut_({ ok: true, headers });
+    let petStateResult = null;
+    if (body.pet_state) {
+      petStateResult = writePetStateSheet_(ss, body.pet_state).state;
+    }
+
+    return jsonOut_({ ok: true, headers, pet_state: petStateResult });
   } finally {
     lock.releaseLock();
   }
@@ -2642,28 +2695,101 @@ function dailyCalendarSummary() {
     await fetch(url, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ key: state.syncConfig.sharedKey || "", ...payload }) });
     return true;
   }
+  function touchPetUpdatedAt_(actor) {
+    const nowIso = new Date().toISOString();
+    state.pet.updated_at = nowIso;
+    state.encourage.updated_at = nowIso;
+    if (actor) state.encourage.last_actor = actor;
+  }
+  function buildPetStatePayload_() {
+    return {
+      updated_at: state.pet.updated_at || state.encourage.updated_at || new Date().toISOString(),
+      actor: document.getElementById("actorSelect")?.value || state.encourage.last_actor || "",
+      pet: state.pet,
+      encourage: state.encourage
+    };
+  }
+  function mergeRemotePetState_(remote) {
+    if (!remote || typeof remote !== "object") return false;
+    const rUpdated = String(remote.updated_at || remote.pet?.updated_at || "");
+    const lUpdated = String(state.pet.updated_at || state.encourage.updated_at || "");
+    const rPet = remote.pet && typeof remote.pet === "object" ? remote.pet : null;
+    const rEnc = remote.encourage && typeof remote.encourage === "object" ? remote.encourage : null;
+    if (!rPet && !rEnc) return false;
+    if (rUpdated && (!lUpdated || rUpdated >= lUpdated)) {
+      if (rPet) {
+        const mergedPerCat = { ...state.pet.perCat };
+        Object.keys(PET_SPECIES).forEach(k => {
+          const lp = state.pet.perCat?.[k] || {};
+          const rp = rPet.perCat?.[k] || {};
+          mergedPerCat[k] = {
+            ...lp,
+            ...rp,
+            xp: Math.max(Number(lp.xp || 0), Number(rp.xp || 0)),
+            unlockedStages: Array.from(new Set([1, ...(lp.unlockedStages || []), ...(rp.unlockedStages || [])])).sort((a, b) => a - b)
+          };
+        });
+        state.pet = {
+          ...state.pet,
+          ...rPet,
+          coins: Number(rPet.coins ?? state.pet.coins ?? 0),
+          streak: Math.max(Number(state.pet.streak || 0), Number(rPet.streak || 0)),
+          unlocked: Array.from(new Set([...(state.pet.unlocked || []), ...(rPet.unlocked || [])])),
+          unlockedPets: Array.from(new Set(["calico", "white", "black", "tabby", ...(state.pet.unlockedPets || []), ...(rPet.unlockedPets || [])])),
+          perCat: mergedPerCat,
+          updated_at: rUpdated
+        };
+      }
+      if (rEnc) {
+        state.encourage = {
+          ...state.encourage,
+          ...rEnc,
+          makeupVouchers: Math.max(Number(state.encourage.makeupVouchers || 0), Number(rEnc.makeupVouchers || 0)),
+          savedTotal: Math.max(Number(state.encourage.savedTotal || 0), Number(rEnc.savedTotal || 0)),
+          savedCount: Math.max(Number(state.encourage.savedCount || 0), Number(rEnc.savedCount || 0)),
+          claimedTasks: { ...(state.encourage.claimedTasks || {}), ...(rEnc.claimedTasks || {}) },
+          unlockedMilestones: Array.from(new Set([...(state.encourage.unlockedMilestones || []), ...(rEnc.unlockedMilestones || [])])),
+          hiddenUnlocked: { ...(state.encourage.hiddenUnlocked || {}), ...(rEnc.hiddenUnlocked || {}) },
+          petStats: {
+            petCount: Math.max(Number(state.encourage.petStats?.petCount || 0), Number(rEnc.petStats?.petCount || 0)),
+            dailyPetDate: rEnc.petStats?.dailyPetDate || state.encourage.petStats?.dailyPetDate || "",
+            dailyPetCount: Math.max(Number(state.encourage.petStats?.dailyPetCount || 0), Number(rEnc.petStats?.dailyPetCount || 0))
+          },
+          updated_at: rUpdated
+        };
+      }
+      return true;
+    }
+    return false;
+  }
   async function syncToCloud(showToast = true) {
     const url = (state.syncConfig.gasUrl || "").trim(); if (!url) { if (showToast) toast("請先到設定填入 GAS 網址"); return; }
     if (syncInFlight) return; syncInFlight = true;
     const badge = document.getElementById("syncBadge"); badge.textContent = "同步中…"; badge.className = "badge syncing";
     try {
-      const snap = [...state.pendingQueue]; await postGas({ transactions: snap });
-      if (snap.length && state.syncConfig.sharedKey) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          await new Promise(r => setTimeout(r, attempt === 0 ? 1200 : 1800));
+      const snap = [...state.pendingQueue];
+      const petPayload = buildPetStatePayload_();
+      await postGas({ transactions: snap, pet_state: petPayload });
+      if (state.syncConfig.sharedKey) {
+        const waits = snap.length ? [1200, 1800] : [1000];
+        for (let attempt = 0; attempt < waits.length; attempt++) {
+          await new Promise(r => setTimeout(r, waits[attempt]));
           const ver = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
-          if (ver && ver.ok && Array.isArray(ver.items)) {
-            const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
-            ver.items.forEach(item => {
-              const id = String(item.tx_id || "");
-              if (!id) return;
-              const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
-              const cur = map.get(id);
-              if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
-            });
-            state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-            const ack = new Set(ver.items.map(x => String(x.tx_id)));
-            state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
+          if (ver && ver.ok) {
+            if (Array.isArray(ver.items)) {
+              const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
+              ver.items.forEach(item => {
+                const id = String(item.tx_id || "");
+                if (!id) return;
+                const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
+                const cur = map.get(id);
+                if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
+              });
+              state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+              const ack = new Set(ver.items.map(x => String(x.tx_id)));
+              state.pendingQueue = state.pendingQueue.filter(t => !ack.has(String(t.tx_id)));
+            }
+            if (ver.pet_state) mergeRemotePetState_(ver.pet_state);
             if (!state.pendingQueue.length) break;
           }
         }
@@ -2677,21 +2803,24 @@ function dailyCalendarSummary() {
     const url = (state.syncConfig.gasUrl || "").trim(); if (!url || !state.syncConfig.sharedKey) return;
     try {
       const data = await miaoJsonp(`${url}?action=sync&key=${encodeURIComponent(state.syncConfig.sharedKey)}`);
-      if (data && data.ok && Array.isArray(data.items)) {
-        const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
-        data.items.forEach(item => {
-          const id = String(item.tx_id || "");
-          if (!id) return;
-          const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
-          const cur = map.get(id);
-          if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
-        });
-        state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
-        const remoteMap = new Map(data.items.map(x => [String(x.tx_id), x]));
-        state.pendingQueue = state.pendingQueue.filter(q => {
-          const r = remoteMap.get(String(q.tx_id));
-          return !(r && String(r.updated_at || "") >= String(q.updated_at || ""));
-        });
+      if (data && data.ok) {
+        if (Array.isArray(data.items)) {
+          const map = new Map(state.txs.map(t => [String(t.tx_id), t]));
+          data.items.forEach(item => {
+            const id = String(item.tx_id || "");
+            if (!id) return;
+            const norm = { ...item, amount: Number(item.amount || 0), deleted: String(item.deleted) === "true" };
+            const cur = map.get(id);
+            if (!cur || String(norm.updated_at || "") >= String(cur.updated_at || "")) map.set(id, norm);
+          });
+          state.txs = Array.from(map.values()).sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+          const remoteMap = new Map(data.items.map(x => [String(x.tx_id), x]));
+          state.pendingQueue = state.pendingQueue.filter(q => {
+            const r = remoteMap.get(String(q.tx_id));
+            return !(r && String(r.updated_at || "") >= String(q.updated_at || ""));
+          });
+        }
+        if (data.pet_state) mergeRemotePetState_(data.pet_state);
         checkMilestones(); saveState(); renderStatsView(); renderPet();
       }
     } catch {}
@@ -3200,7 +3329,7 @@ function dailyCalendarSummary() {
         return `${txDate}T${hh}:${mm}:${ss}`;
       })(), updated_at: new Date().toISOString(), deleted: false
     };
-    state.txs.unshift(tx); enqueuePendingTx_(tx); state.pet.coins += 10;
+    state.txs.unshift(tx); enqueuePendingTx_(tx); state.pet.coins += 10; touchPetUpdatedAt_(tx.actor);
 
     // 連勝與補記券判定：僅在記帳日 >= lastRecordDate 時推進連勝，避免補記舊帳破壞現況
     const recDay = txDate;
@@ -3239,7 +3368,7 @@ function dailyCalendarSummary() {
       state.encourage.petStats.dailyPetDate = today;
       state.encourage.petStats.dailyPetCount = 0;
     }
-    state.encourage.petStats.dailyPetCount += 1;
+    state.encourage.petStats.dailyPetCount += 1; touchPetUpdatedAt_(document.getElementById("actorSelect")?.value || "");
 
     const steps = Math.floor(state.encourage.petStats.petCount / 100);
     let extra = "";
@@ -3264,6 +3393,7 @@ function dailyCalendarSummary() {
     prof.xp += 35;
     const newStage = syncCatStages(prof);
     if (newStage > prevStage) prof.displayStage = newStage;
+    touchPetUpdatedAt_(document.getElementById("actorSelect")?.value || "");
     state.encourage.lastTaskReply = "謝謝罐罐！精力滿滿 +35 EXP！";
     saveState(); renderPet(); playFeedback_(newStage > prevStage ? "level_up" : "pet_feed"); toast("餵罐罐成功！+35 EXP");
   };
@@ -3342,12 +3472,12 @@ function dailyCalendarSummary() {
       state.pet.coins -= item.cost; state.pet.unlocked.push(item.id); list.push(item.id);
     } else if (list.includes(item.id)) eq[item.slot] = list.filter(x => x !== item.id);
     else eq[item.slot] = [...list, item.id];
-    prof.equipped = eq; saveState(); renderPet();
+    prof.equipped = eq; touchPetUpdatedAt_(document.getElementById("actorSelect")?.value || ""); saveState(); renderPet();
   };
   document.getElementById("v16TaskList").onclick = e => {
     const b = e.target.closest("[data-claim-task]"); if (!b || b.disabled) return;
     const rw = Number(b.dataset.claimRw || 0);
-    state.encourage.claimedTasks[b.dataset.claimTask] = true; state.pet.coins += rw;
+    state.encourage.claimedTasks[b.dataset.claimTask] = true; state.pet.coins += rw; touchPetUpdatedAt_(document.getElementById("actorSelect")?.value || "");
     state.encourage.lastTaskReply = `太棒了！成功領取任務獎勵 +${rw} 幣！`;
     saveState(); renderPet(); playFeedback_("reward_claim"); toast(`已領取任務獎勵 +${rw} 幣`);
   };
